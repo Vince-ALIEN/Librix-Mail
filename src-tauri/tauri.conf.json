@@ -68,6 +68,9 @@
     "publisher": "Librix Mail",
     "copyright": "© 2026 Fabrice Joffre. GPL-3.0-or-later.",
     "shortDescription": "Client mail multi-comptes",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "windows": {
       "nsis": {
         "languages": [

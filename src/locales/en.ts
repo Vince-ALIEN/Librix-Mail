@@ -1477,6 +1477,11 @@ const en: Record<string, string> = {
   "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre, et, si vous l'autorisez, préparer des brouillons. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.": "An AI assistant installed on this computer, such as Mistral Vibe, can search and read your messages to answer you and, if you allow it, prepare drafts. It cannot send, move or delete a message, and does not see the text of encrypted messages.",
   "Autoriser les assistants à préparer des brouillons": "Allow assistants to prepare drafts",
   "Le brouillon arrive dans le dossier Brouillons du compte. Il n'est jamais envoyé : vous le relisez, le modifiez si besoin et l'envoyez vous-même. Librix Mail doit être ouvert pour l'enregistrer ; 10 brouillons par heure au plus.": "The draft lands in the account's Drafts folder. It is never sent: you review it, edit it if needed and send it yourself. Librix Mail must be open to save it; 10 drafts per hour at most.",
+  "Ajouter aux contacts": "Add to contacts",
+  "Écrire à {name}": "Write to {name}",
+  "Copier l'adresse": "Copy address",
+  "Déjà dans vos contacts": "Already in your contacts",
+  "{email} est déjà dans la fiche de {name}.": "{email} is already in {name}'s card.",
 };
 
 export default en;

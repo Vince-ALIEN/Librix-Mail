@@ -85,6 +85,7 @@ import type {
 import { LibrixSpinner } from "./components/LibrixSpinner";
 import { defaultPaneWidths, rootFontSize } from "./text-scale";
 import { ConversationStrip } from "./components/ConversationStrip";
+import type { ContactPrefill } from "./components/ContactsView";
 
 /** Erreur due à l'absence de réseau (et non à un compte mal configuré) ? */
 /** Résultats ajoutés à ceux déjà affichés, sans doublon (les nouveaux l'emportent), plus récents d'abord (lot VT3). */
@@ -1653,6 +1654,9 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
     return () => window.removeEventListener(PIM_CHANGED, changed);
   }, []);
 
+  /** Personne à ajouter aux contacts, venue d'un message (lot « Ajouter aux contacts »). */
+  const [contactPrefill, setContactPrefill] = useState<ContactPrefill | null>(null);
+
   const openView = (next: "calendar" | "contacts") => {
     setCalendarDay(null);
     setView(next);
@@ -2870,6 +2874,8 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
               accounts={accounts}
               notify={notify}
               version={pimVersion}
+              prefill={contactPrefill}
+              onPrefilled={() => setContactPrefill(null)}
               onWrite={(email, name) => {
                 if (accounts.length === 0) return;
                 openComposeWindow({ ...newDraft(accounts[0].id), to: name && name !== email ? `${name} <${email}>` : email }).catch(fail);
@@ -3160,6 +3166,10 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
               imagesTrust={current ? imagesTrust(current, mailSettings.imagesTrusted, folderById.get(current.folderId)?.role) : "none"}
               onTrustSender={trustSender}
               onCheckSignature={checkSignature}
+              onAddContact={(p) => {
+                setContactPrefill({ name: p.name, email: p.email, nonce: Date.now() });
+                openView("contacts");
+              }}
               onAddInvitation={async (m, a) => {
                 try {
                   const { done, title } = await applyInvitation(m, a);

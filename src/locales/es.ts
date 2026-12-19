@@ -1477,6 +1477,11 @@ const es: Record<string, string> = {
   "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre, et, si vous l'autorisez, préparer des brouillons. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.": "Un asistente de IA instalado en este ordenador, como Mistral Vibe, puede buscar y leer sus mensajes para responderle y, si usted lo autoriza, preparar borradores. No puede enviar, mover ni eliminar un mensaje, y no ve el texto de los mensajes cifrados.",
   "Autoriser les assistants à préparer des brouillons": "Permitir que los asistentes preparen borradores",
   "Le brouillon arrive dans le dossier Brouillons du compte. Il n'est jamais envoyé : vous le relisez, le modifiez si besoin et l'envoyez vous-même. Librix Mail doit être ouvert pour l'enregistrer ; 10 brouillons par heure au plus.": "El borrador llega a la carpeta Borradores de la cuenta. Nunca se envía: usted lo revisa, lo modifica si hace falta y lo envía usted mismo. Librix Mail debe estar abierto para guardarlo; 10 borradores por hora como máximo.",
+  "Ajouter aux contacts": "Añadir a contactos",
+  "Écrire à {name}": "Escribir a {name}",
+  "Copier l'adresse": "Copiar la dirección",
+  "Déjà dans vos contacts": "Ya está en sus contactos",
+  "{email} est déjà dans la fiche de {name}.": "{email} ya está en la ficha de {name}.",
 };
 
 export default es;

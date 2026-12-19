@@ -28,6 +28,20 @@ interface Props {
   notify: (title: string, body?: string, intent?: "success" | "error" | "info") => void;
   /** Incrémenté après une synchronisation : la liste est relue. */
   version: number;
+  /**
+   * Personne à ajouter, venue d'un message (« Ajouter aux contacts ») : sa
+   * fiche s'ouvre pré-remplie, ou la fiche existante si l'adresse est connue.
+   */
+  prefill?: ContactPrefill | null;
+  /** La personne demandée a été prise en compte. */
+  onPrefilled?: () => void;
+}
+
+/** Personne à ajouter aux contacts ; `nonce` distingue deux demandes identiques. */
+export interface ContactPrefill {
+  name: string;
+  email: string;
+  nonce: number;
 }
 
 const SOURCE_KEY = "librix.contacts.source";
@@ -56,7 +70,7 @@ function nameParts(c: Contact): { givenName: string; familyName: string } {
   return cut < 0 ? { givenName: "", familyName: name } : { givenName: name.slice(0, cut), familyName: name.slice(cut + 1) };
 }
 
-export function ContactsView({ accounts, onWrite, notify, version }: Props) {
+export function ContactsView({ accounts, onWrite, notify, version, prefill, onPrefilled }: Props) {
   const { nameOrder } = useGeneral();
   const display = (c: Contact) => contactName(c, nameOrder);
   /** Nom de la fiche en cours de saisie, dans l'ordre choisi. */
@@ -183,6 +197,25 @@ export function ContactsView({ accounts, onWrite, notify, version }: Props) {
     const preferred = current !== "all" ? books.find((b) => b.account === current) : undefined;
     setBook((preferred ?? books.find((b) => b.account !== "local"))?.url ?? "local:contacts");
   };
+
+  // « Ajouter aux contacts » depuis un message : une fois les contacts lus,
+  // fiche existante si l'adresse est connue, sinon nouvelle fiche pré-remplie.
+  useEffect(() => {
+    if (!prefill || list === null) return;
+    const email = prefill.email.trim();
+    const known = list.find((c) => !c.group && c.emails.some((e) => e.trim().toLowerCase() === email.toLowerCase()));
+    if (known) {
+      open(known);
+      notify(t("Déjà dans vos contacts"), t("{email} est déjà dans la fiche de {name}.", { email, name: display(known) || email }), "info");
+    } else {
+      create();
+      const name = prefill.name.trim() && prefill.name.trim() !== email ? prefill.name.trim() : "";
+      const parts = name ? nameParts({ ...empty(), name }) : { givenName: "", familyName: "" };
+      setDraft({ ...empty(), name, ...parts, emails: [email] });
+    }
+    onPrefilled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill?.nonce, list === null]);
 
   /** Groupe (lot GR) : un nom et des membres ; gardé ici si le carnet n'a pas de groupes. */
   const saveGroup = async (group: Contact) => {

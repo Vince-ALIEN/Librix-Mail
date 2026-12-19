@@ -83,6 +83,11 @@ interface Props {
    * d'un message gardé avant le lot D1, sans message d'erreur.
    */
   onCheckSignature?: (message: Message, quiet: boolean) => Promise<void>;
+  /**
+   * Ajouter l'expéditeur ou un destinataire aux contacts (fiche pré-remplie
+   * dans la vue Contacts) ; absent dans une fenêtre de message.
+   */
+  onAddContact?: (p: Person) => void;
 }
 
 /** Texte de la barre d'invitation, et libellé du bouton s'il y a une action. */
@@ -294,12 +299,34 @@ function organizerWarning(o: { theirs: string; ours: string }): string {
 }
 
 /** Un destinataire : son nom, l'adresse au survol et pour les lecteurs d'écran. */
-function PersonName({ p }: { p: Person }) {
+/** Ouvre le menu d'une personne (expéditeur ou destinataire) à cet endroit. */
+type PersonMenu = (p: Person, x: number, y: number) => void;
+
+/**
+ * Nom d'une personne, qui ouvre son menu au clic, au clic droit ou à la
+ * touche Menu (« Ajouter aux contacts », « Écrire à », « Copier l'adresse »).
+ */
+function PersonName({ p, onMenu, children }: { p: Person; onMenu: PersonMenu; children?: ReactNode }) {
+  const triggers = menuTriggers((x, y) => onMenu(p, x, y));
   return (
-    <span className="recipient" title={p.email}>
-      {p.name}
-      {p.name !== p.email && <span className="lx-sr-only"> &lt;{p.email}&gt;</span>}
-    </span>
+    <button
+      type="button"
+      className="recipient person-button"
+      title={p.email}
+      aria-haspopup="menu"
+      onClick={(e) => {
+        const box = e.currentTarget.getBoundingClientRect();
+        onMenu(p, box.left, box.bottom + 2);
+      }}
+      {...triggers}
+    >
+      {children ?? (
+        <>
+          {p.name}
+          {p.name !== p.email && <span className="lx-sr-only"> &lt;{p.email}&gt;</span>}
+        </>
+      )}
+    </button>
   );
 }
 
@@ -308,7 +335,7 @@ function PersonName({ p }: { p: Person }) {
  * « et n autres » au-delà de quelques noms. Avant, seul le premier « À »
  * était montré : on pouvait croire répondre à une personne et écrire à tous.
  */
-function RecipientLines({ message }: { message: Message }) {
+function RecipientLines({ message, onMenu }: { message: Message; onMenu: PersonMenu }) {
   const [open, setOpen] = useState(false);
   const { to, cc } = recipients(message);
   const total = to.length + cc.length;
@@ -326,7 +353,7 @@ function RecipientLines({ message }: { message: Message }) {
     list.map((p, i) => (
       <span key={`${p.email}-${i}`}>
         {i > 0 && ", "}
-        <PersonName p={p} />
+        <PersonName p={p} onMenu={onMenu} />
       </span>
     ));
   const toggle = foldable && (
@@ -373,12 +400,33 @@ export function ReadingPane({
   onAddInvitation,
   onAnswerInvitation,
   onCheckSignature,
+  onAddContact,
 }: Props) {
   const { bodyMode } = useGeneral(); // redessine aussi si le format de date change
   /** Lien trompeur en attente de confirmation. */
   const [suspect, setSuspect] = useState<{ url: string; shown: string; real: string } | null>(null);
   const accountRef = useRef<string | null>(null);
   accountRef.current = message?.accountId ?? null;
+  /** Menu d'une personne du message (expéditeur ou destinataire). */
+  const [personMenu, setPersonMenu] = useState<{ p: Person; x: number; y: number } | null>(null);
+  const openPersonMenu: PersonMenu = (p, x, y) => setPersonMenu({ p, x, y });
+  const personItems = (p: Person): ContextMenuItem[] => {
+    const named = p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email;
+    const items: ContextMenuItem[] = [];
+    if (onAddContact) items.push({ label: t("Ajouter aux contacts"), icon: <Icon name="contact-add" />, onClick: () => onAddContact(p) });
+    items.push(
+      {
+        label: t("Écrire à {name}", { name: p.name || p.email }),
+        icon: <Icon name="compose" />,
+        disabled: !accountRef.current,
+        onClick: () => {
+          if (accountRef.current) void openComposeWindow(mailtoDraft(accountRef.current, { to: named, cc: "", subject: "", body: "" }));
+        },
+      },
+      { label: t("Copier l'adresse"), icon: <Icon name="address" />, onClick: () => void navigator.clipboard.writeText(p.email) },
+    );
+    return items;
+  };
 
   // Clic sur un lien réécrit (lien trompeur, mailto:) : renvoyé par le
   // backend à cette fenêtre (voir src/links.ts).
@@ -599,10 +647,11 @@ export function ReadingPane({
         <Avatar name={message.fromName} size={40} color="colorful" />
         <div className="reading-sender-info">
           <div>
-            <strong>{message.fromName}</strong>{" "}
-            <span className="muted">&lt;{message.fromEmail}&gt;</span>
+            <PersonName p={{ name: message.fromName || message.fromEmail, email: message.fromEmail }} onMenu={openPersonMenu}>
+              <strong>{message.fromName}</strong> <span className="muted">&lt;{message.fromEmail}&gt;</span>
+            </PersonName>
           </div>
-          <RecipientLines key={message.id} message={message} />
+          <RecipientLines key={message.id} message={message} onMenu={openPersonMenu} />
         </div>
         <div className="reading-actions">
           <div className="muted reading-date">{longDate(message.date)}</div>
@@ -676,6 +725,9 @@ export function ReadingPane({
         return ics && onAddInvitation ? <InvitationBar key={`${message.id}|${ics.index}`} message={message} ics={ics} onApply={onAddInvitation} onAnswer={onAnswerInvitation} /> : null;
       })()}
 
+      {personMenu && (
+        <ContextMenu x={personMenu.x} y={personMenu.y} items={personItems(personMenu.p)} onClose={() => setPersonMenu(null)} />
+      )}
       {attachmentMenu && (
         <ContextMenu
           x={attachmentMenu.x}

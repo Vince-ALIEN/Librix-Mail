@@ -35,7 +35,7 @@ import { UNSUBSCRIBED, unsubscribeOffer } from "./unsubscribe";
 import { LaterDialog, LaterMenuList, LaterPanel } from "./components/Later";
 import { answerInvitation, applyInvitation, eventWhen } from "./invitation";
 import { announceInvitations, newInvitations } from "./invites";
-import { failedInit, followUpDraft, newDraft, replyDraft } from "./compose";
+import { failedInit, followUpDraft, mailboxEntry, newDraft, replyDraft } from "./compose";
 import { FOLLOW_UP_ID, followUpOf, isDue, newlyDue } from "./follow-up";
 import { addSearch, inScope, loadSearches, removeSearch, renameSearch, restoreSearch, saveSearches, searchOfEntry, SEARCH_PREFIX, useSavedSearches, type SavedSearch } from "./saved-searches";
 import { SaveSearchDialog } from "./components/SavedSearch";
@@ -2878,7 +2878,7 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
               onPrefilled={() => setContactPrefill(null)}
               onWrite={(email, name) => {
                 if (accounts.length === 0) return;
-                openComposeWindow({ ...newDraft(accounts[0].id), to: name && name !== email ? `${name} <${email}>` : email }).catch(fail);
+                openComposeWindow({ ...newDraft(accounts[0].id), to: mailboxEntry(name, email) }).catch(fail);
               }}
             />
           </Suspense>

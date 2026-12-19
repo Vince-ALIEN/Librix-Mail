@@ -17,7 +17,7 @@ import {
 import { LibrixSpinner } from "./LibrixSpinner";
 import { Icon } from "../icons";
 import { cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { mailtoDraft } from "../compose";
+import { mailboxEntry, mailtoDraft } from "../compose";
 import { api } from "../api";
 import { fileSize, hasRemoteImages, longDate, wrapBody, wrapText } from "../format";
 import { useThemeName } from "../theme-names";
@@ -411,7 +411,8 @@ export function ReadingPane({
   const [personMenu, setPersonMenu] = useState<{ p: Person; x: number; y: number } | null>(null);
   const openPersonMenu: PersonMenu = (p, x, y) => setPersonMenu({ p, x, y });
   const personItems = (p: Person): ContextMenuItem[] => {
-    const named = p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email;
+    // Nom entre guillemets s'il contient un séparateur : « Marie, x@y.fr » ne fait pas deux destinataires.
+    const named = mailboxEntry(p.name, p.email);
     const items: ContextMenuItem[] = [];
     if (onAddContact) items.push({ label: t("Ajouter aux contacts"), icon: <Icon name="contact-add" />, onClick: () => onAddContact(p) });
     items.push(

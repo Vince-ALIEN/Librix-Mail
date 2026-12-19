@@ -40,6 +40,11 @@ export interface MailSettings {
   signatureOnReplies: boolean;
   /** Signature ajoutée d'elle-même aux transferts (lot T3 : réglage séparé des réponses). */
   signatureOnForwards: boolean;
+  /**
+   * Signature ajoutée aux brouillons préparés par un assistant (accès MCP) ;
+   * lu par le backend (`mcp/drafts.rs`), seul réglage qui décide pour eux.
+   */
+  signatureOnAssistantDrafts: boolean;
   /** Modèles de messages (lot W3), communs ou propres à un compte. */
   templates: MessageTemplate[];
   /** Délai pendant lequel un envoi peut être annulé, en secondes (lot W1 ; 0 : aucun). */
@@ -89,6 +94,7 @@ const DEFAULTS: MailSettings = {
   signatureOnNew: true,
   signatureOnReplies: true,
   signatureOnForwards: true,
+  signatureOnAssistantDrafts: false,
   templates: [],
   undoSendSeconds: 10,
   syncMinutes: 2,

@@ -585,6 +585,11 @@ function MailSection({ accounts, guard }: { accounts: Account[]; guard: UnsavedG
                   onChange={(_, d) => update({ signatureOnForwards: d.checked === true })}
                   label={t("transferts")}
                 />
+                <Checkbox
+                  checked={settings.signatureOnAssistantDrafts}
+                  onChange={(_, d) => update({ signatureOnAssistantDrafts: d.checked === true })}
+                  label={t("brouillons préparés par un assistant")}
+                />
               </div>
               <div className="mail-signature-actions">
                 <Button

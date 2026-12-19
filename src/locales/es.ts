@@ -1484,6 +1484,7 @@ const es: Record<string, string> = {
   "{email} est déjà dans la fiche de {name}.": "{email} ya está en la ficha de {name}.",
   "Fonction": "Cargo",
   "Site internet": "Sitio web",
+  "brouillons préparés par un assistant": "borradores preparados por un asistente",
 };
 
 export default es;

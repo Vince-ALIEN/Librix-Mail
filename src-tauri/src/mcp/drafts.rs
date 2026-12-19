@@ -287,11 +287,12 @@ fn text_to_html(text: &str) -> String {
     html
 }
 
-/// Signature ajoutée d'office, comme dans la rédaction (`signatureBlock`,
-/// `src/settings.ts`) : celle par défaut du compte, si le réglage « signature
-/// sur les nouveaux messages » (ou « sur les réponses ») est coché. Elle
-/// repasse par la liste blanche des messages, comme à son enregistrement.
-fn signature_block(cache: &Cache, account: &str, reply: bool) -> String {
+/// Signature ajoutée d'office, choisie comme dans la rédaction
+/// (`signatureBlock`, `src/settings.ts`) : celle par défaut du compte, si la
+/// case « brouillons préparés par un assistant » est cochée (décochée par
+/// défaut ; les cases des nouveaux messages et des réponses ne jouent pas).
+/// Elle repasse par la liste blanche des messages, comme à son enregistrement.
+fn signature_block(cache: &Cache, account: &str) -> String {
     let Some(settings) = cache
         .prefs(&["librix.mail"])
         .ok()
@@ -300,8 +301,7 @@ fn signature_block(cache: &Cache, account: &str, reply: bool) -> String {
     else {
         return String::new();
     };
-    let wanted = if reply { "signatureOnReplies" } else { "signatureOnNew" };
-    if !settings[wanted].as_bool().unwrap_or(true) {
+    if settings["signatureOnAssistantDrafts"].as_bool() != Some(true) {
         return String::new();
     }
     let text_of = |v: &Value| v.as_str().unwrap_or_default().to_owned();
@@ -363,7 +363,7 @@ fn draft_of(cache: &mut Cache, account: &str, request: &Request) -> Result<mail_
             draft.subject = if already { subject.to_owned() } else { format!("Re: {subject}") };
         }
     }
-    draft.html.push_str(&signature_block(cache, account, request.reply_to.is_some()));
+    draft.html.push_str(&signature_block(cache, account));
     Ok(draft)
 }
 
@@ -528,8 +528,9 @@ mod tests {
     fn mcp2_signature_du_compte() {
         let mut cache = Cache::in_memory().unwrap();
         let settings = json!({
-            "signatureOnNew": true,
+            "signatureOnNew": false,
             "signatureOnReplies": false,
+            "signatureOnAssistantDrafts": true,
             "signatureSets": { "a1": { "defaultId": "s2", "list": [
                 { "id": "s1", "name": "", "html": "<p>Autre</p>", "text": "" },
                 { "id": "s2", "name": "", "html": "<p><b>Vincent</b><script>x()</script></p>", "text": "" }
@@ -544,8 +545,16 @@ mod tests {
         // Ancienne signature en texte simple, échappée.
         let old = draft_of(&mut cache, "a2", &Request { text: "Bonjour".into(), ..Request::default() }).unwrap();
         assert!(old.html.contains("Vincent<br>&lt;Librix&gt;"), "{}", old.html);
-        // Réglage « signature sur les réponses » décoché.
-        assert_eq!(signature_block(&cache, "a1", true), "");
-        assert_eq!(signature_block(&cache, "inconnu", false), "");
+        assert_eq!(signature_block(&cache, "inconnu"), "");
+        // Case « brouillons préparés par un assistant » décochée, ou absente
+        // (réglages d'avant) : aucune signature, même si les autres sont cochées.
+        for flag in [json!(false), Value::Null] {
+            let mut s = settings.clone();
+            s["signatureOnNew"] = json!(true);
+            s["signatureOnReplies"] = json!(true);
+            s["signatureOnAssistantDrafts"] = flag;
+            cache.pref_set("librix.mail", Some(&s.to_string())).unwrap();
+            assert_eq!(signature_block(&cache, "a1"), "");
+        }
     }
 }

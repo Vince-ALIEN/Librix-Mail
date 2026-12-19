@@ -541,6 +541,8 @@ pub fn run() {
                 // Accès MCP activé : déclaration dans Vibe tenue à jour (lot MCP1).
                 let cache = Arc::clone(&state.cache);
                 std::thread::spawn(move || mcp::refresh_at_startup(&cache));
+                // Brouillons préparés par un assistant (lot MCP2).
+                mcp::start_drafts(app.handle().clone(), data_dir.join("cache.sqlite"));
             }
             // Fenêtre principale (stockage du moteur web dans `data` en mode portable).
             diag::step("surveillance des boîtes lancée");

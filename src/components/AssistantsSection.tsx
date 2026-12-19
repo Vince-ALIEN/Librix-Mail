@@ -1,7 +1,8 @@
 // Paramètres › Assistants IA (lot MCP1) : un assistant installé sur
 // l'ordinateur (Mistral Vibe) peut chercher et lire les messages, en lecture
-// seule, par le serveur MCP de Librix Mail. Désactivé par défaut ; comptes
-// choisis un à un ; l'application déclare elle-même le serveur dans Vibe.
+// seule, par le serveur MCP de Librix Mail, et, si l'utilisateur l'autorise,
+// préparer des brouillons, jamais envoyés (lot MCP2). Désactivé par défaut ;
+// comptes choisis un à un ; l'application déclare elle-même le serveur dans Vibe.
 import { Button, Checkbox, MessageBar, MessageBarBody, MessageBarTitle, Switch } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -24,11 +25,11 @@ export function AssistantsSection({ accounts }: { accounts: Account[] }) {
     };
   }, []);
 
-  const save = async (enabled: boolean, chosen: string[]) => {
+  const save = async (enabled: boolean, chosen: string[], drafts: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      setStatus(await api.mcpSet(enabled, chosen));
+      setStatus(await api.mcpSet(enabled, chosen, drafts));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -39,7 +40,7 @@ export function AssistantsSection({ accounts }: { accounts: Account[] }) {
   const toggleAccount = (id: string, on: boolean) => {
     if (!status) return;
     const chosen = on ? [...status.accounts, id] : status.accounts.filter((a) => a !== id);
-    void save(status.enabled, chosen);
+    void save(status.enabled, chosen, status.drafts);
   };
 
   return (
@@ -48,7 +49,7 @@ export function AssistantsSection({ accounts }: { accounts: Account[] }) {
       <div className="about-scroll">
         <p className="backup-text">
           {t(
-            "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.",
+            "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre, et, si vous l'autorisez, préparer des brouillons. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.",
           )}
         </p>
         {error && (
@@ -67,7 +68,7 @@ export function AssistantsSection({ accounts }: { accounts: Account[] }) {
                 checked={status.enabled}
                 disabled={busy}
                 label={t("Autoriser les assistants IA à lire mes messages")}
-                onChange={(_, d) => void save(d.checked, status.accounts)}
+                onChange={(_, d) => void save(d.checked, status.accounts, status.drafts)}
               />
 
               <fieldset className="account-fieldset">
@@ -90,7 +91,22 @@ export function AssistantsSection({ accounts }: { accounts: Account[] }) {
                 )}
               </fieldset>
 
-              {status.enabled && <VibeState status={status} busy={busy} retry={() => void save(status.enabled, status.accounts)} />}
+              <fieldset className="account-fieldset">
+                <legend>{t("Brouillons")}</legend>
+                <Checkbox
+                  checked={status.drafts}
+                  disabled={busy || !status.enabled}
+                  label={t("Autoriser les assistants à préparer des brouillons")}
+                  onChange={(_, d) => void save(status.enabled, status.accounts, d.checked === true)}
+                />
+                <p className="muted">
+                  {t(
+                    "Le brouillon arrive dans le dossier Brouillons du compte. Il n'est jamais envoyé : vous le relisez, le modifiez si besoin et l'envoyez vous-même. Librix Mail doit être ouvert pour l'enregistrer ; 10 brouillons par heure au plus.",
+                  )}
+                </p>
+              </fieldset>
+
+              {status.enabled && <VibeState status={status} busy={busy} retry={() => void save(status.enabled, status.accounts, status.drafts)} />}
 
               <fieldset className="account-fieldset">
                 <legend>{t("Ce qu'il faut savoir")}</legend>

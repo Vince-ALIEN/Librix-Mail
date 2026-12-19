@@ -1461,7 +1461,6 @@ const es: Record<string, string> = {
   "Le plus ancien": "El más antiguo",
   "Le plus récent": "El más reciente",
   "Assistants IA": "Asistentes de IA",
-  "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.": "Un asistente de IA instalado en este ordenador, como Mistral Vibe, puede buscar y leer sus mensajes para responderle. No puede enviar, mover ni eliminar un mensaje, y no ve el texto de los mensajes cifrados.",
   "Autoriser les assistants IA à lire mes messages": "Permitir que los asistentes de IA lean mis mensajes",
   "Comptes ouverts aux assistants": "Cuentas abiertas a los asistentes",
   "Cochez au moins un compte : sans compte, l'assistant ne lit rien.": "Marque al menos una cuenta: sin cuenta, el asistente no lee nada.",
@@ -1475,6 +1474,9 @@ const es: Record<string, string> = {
   "Librix Mail n'est pas encore déclaré dans Vibe.": "Librix Mail aún no está declarado en Vibe.",
   "Déclaré dans Mistral Vibe": "Declarado en Mistral Vibe",
   "Quittez et relancez Vibe Desktop, puis ouvrez une session locale : Librix Mail y apparaît parmi les connecteurs ({file}).": "Cierre y vuelva a abrir Vibe Desktop y después abra una sesión local: Librix Mail aparece entre los conectores ({file}).",
+  "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre, et, si vous l'autorisez, préparer des brouillons. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.": "Un asistente de IA instalado en este ordenador, como Mistral Vibe, puede buscar y leer sus mensajes para responderle y, si usted lo autoriza, preparar borradores. No puede enviar, mover ni eliminar un mensaje, y no ve el texto de los mensajes cifrados.",
+  "Autoriser les assistants à préparer des brouillons": "Permitir que los asistentes preparen borradores",
+  "Le brouillon arrive dans le dossier Brouillons du compte. Il n'est jamais envoyé : vous le relisez, le modifiez si besoin et l'envoyez vous-même. Librix Mail doit être ouvert pour l'enregistrer ; 10 brouillons par heure au plus.": "El borrador llega a la carpeta Borradores de la cuenta. Nunca se envía: usted lo revisa, lo modifica si hace falta y lo envía usted mismo. Librix Mail debe estar abierto para guardarlo; 10 borradores por hora como máximo.",
 };
 
 export default es;

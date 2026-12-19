@@ -1130,6 +1130,42 @@ pub(crate) fn open_profile(path: &Path) -> Res<Cache> {
     }
 }
 
+/// Clé du cache du profil `path`, lue dans le trousseau sans jamais en créer
+/// (accès MCP, lots MCP1 et MCP2) ; `None` si le cache est en clair
+/// (trousseau indisponible : l'application le garde alors ainsi).
+///
+/// # Errors
+/// Clé absente du trousseau, ou illisible.
+pub(crate) fn existing_key(path: &Path) -> Res<Option<CacheKey>> {
+    if is_plain(path) {
+        return Ok(None);
+    }
+    let hex = crate::secrets::read_existing(KEY_ENTRY, key_label())?.ok_or_else(|| tr!("clé du cache local absente du trousseau"))?;
+    Ok(Some(CacheKey::from_hex(&hex).ok_or_else(|| tr!("clé du cache local illisible"))?))
+}
+
+/// Ouvre, ou crée, une petite base à côté du cache, chiffrée par la même clé
+/// (`None` : en clair, comme le cache) : la file des brouillons demandés par
+/// un assistant (lot MCP2), écrite par le serveur MCP et lue par
+/// l'application, qui ouvrent tous deux le fichier en même temps (WAL).
+///
+/// # Errors
+/// Fichier inutilisable, ou chiffré avec une autre clé.
+pub(crate) fn open_annex(path: &Path, key: Option<&CacheKey>) -> Res<Connection> {
+    sqlcipher_ready();
+    let conn = Connection::open(path).map_err(sql)?;
+    if let Some(key) = key {
+        conn.execute_batch(&format!("PRAGMA key = \"{}\";", key.sqlcipher())).map_err(sql)?;
+    }
+    conn.execute_batch("PRAGMA temp_store = MEMORY; PRAGMA busy_timeout = 3000; PRAGMA journal_mode = WAL;").map_err(sql)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let _ignored = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(conn)
+}
+
 /// Version de la base à partir de laquelle l'accès MCP la lit (lot MCP1) :
 /// une base plus ancienne n'a pas encore été mise à jour par l'application.
 const READ_ONLY_MIN_VERSION: i64 = 5;
@@ -1146,13 +1182,7 @@ pub(crate) fn open_profile_read_only(path: &Path) -> Res<Cache> {
     if !path.is_file() {
         return Err(tr!("cache local introuvable : ouvrez Librix Mail une première fois").into());
     }
-    // Trousseau indisponible : l'application garde alors le cache en clair.
-    let key = if is_plain(path) {
-        None
-    } else {
-        let hex = crate::secrets::read_existing(KEY_ENTRY, key_label())?.ok_or_else(|| tr!("clé du cache local absente du trousseau"))?;
-        Some(CacheKey::from_hex(&hex).ok_or_else(|| tr!("clé du cache local illisible"))?)
-    };
+    let key = existing_key(path)?;
     sqlcipher_ready();
     let flags =
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX | rusqlite::OpenFlags::SQLITE_OPEN_URI;

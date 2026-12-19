@@ -975,6 +975,7 @@ export async function mcpStatus(): Promise<McpStatus> {
   return {
     enabled: false,
     accounts: [],
+    drafts: false,
     unsupported: desktopOnly,
     vibeFound: false,
     configFile: "",

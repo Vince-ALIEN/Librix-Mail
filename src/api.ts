@@ -161,8 +161,8 @@ export const api = {
   junkForget: (): Promise<JunkStatus> => (inTauri ? invoke("junk_forget") : mock.junkForget()),
   /** Accès des assistants IA par MCP (lot MCP1) : état, puis réglage (rend le nouvel état). */
   mcpStatus: (): Promise<McpStatus> => (inTauri ? invoke("mcp_status") : mock.mcpStatus()),
-  mcpSet: (enabled: boolean, accounts: string[]): Promise<McpStatus> =>
-    inTauri ? invoke("mcp_set", { enabled, accounts }) : mock.mcpStatus(),
+  mcpSet: (enabled: boolean, accounts: string[], drafts: boolean): Promise<McpStatus> =>
+    inTauri ? invoke("mcp_set", { enabled, accounts, drafts }) : mock.mcpStatus(),
 
   /** « Apprendre de mes dossiers » (lot SP2) : indésirables déjà rangés et messages lus de la réception. */
   junkBootstrap: (): Promise<JunkStatus> => (inTauri ? invoke("junk_bootstrap") : mock.junkBootstrap()),

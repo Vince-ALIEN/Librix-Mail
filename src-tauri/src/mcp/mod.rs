@@ -10,6 +10,7 @@
 //! comptes ouverts, et déclare le serveur dans `~/.vibe/config.toml` ; le
 //! serveur relit ce réglage à chaque appel. Voir docs/MODELE-MENACE.md.
 
+mod drafts;
 mod protocol;
 mod tools;
 mod vibe;
@@ -43,6 +44,9 @@ pub(crate) struct Settings {
     /// Identifiants des comptes ouverts à l'accès.
     #[serde(default)]
     pub accounts: Vec<String>,
+    /// Création de brouillons autorisée (lot MCP2), jamais d'envoi.
+    #[serde(default)]
+    pub drafts: bool,
 }
 
 impl Settings {
@@ -134,8 +138,9 @@ fn launch_command() -> Result<vibe::Command, &'static str> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Status {
-    pub enabled: bool,
-    pub accounts: Vec<String>,
+    /// Réglage enregistré.
+    #[serde(flatten)]
+    pub settings: Settings,
     /// Raison pour laquelle l'accès n'est pas proposé ici ; vide s'il l'est.
     pub unsupported: String,
     /// Dossier de configuration de Vibe trouvé (`~/.vibe`).
@@ -164,8 +169,7 @@ fn status(settings: Settings) -> Status {
         _ => (false, String::new()),
     };
     Status {
-        enabled: settings.enabled,
-        accounts: settings.accounts,
+        settings,
         unsupported: command.err().unwrap_or_default().to_owned(),
         vibe_found,
         config_file: config.map_or_default(|c| c.display().to_string()),
@@ -185,6 +189,14 @@ fn sync_vibe(settings: &Settings) -> Result<(), String> {
     match (settings.enabled, &command) {
         (true, Ok(command)) => vibe::update(&config, Some(command)),
         _ => vibe::update(&config, None),
+    }
+}
+
+/// Au démarrage : reprise des brouillons demandés par un assistant (lot MCP2),
+/// sauf en mode portable (aucun accès MCP).
+pub(crate) fn start_drafts(app: tauri::AppHandle, cache_path: PathBuf) {
+    if !crate::portable::is_portable() {
+        drafts::start(app, cache_path);
     }
 }
 
@@ -210,18 +222,24 @@ pub(crate) async fn mcp_status(state: State<'_, crate::AppState>) -> Result<Stat
 
 /// Active ou coupe l'accès MCP, avec les comptes ouverts ; rend le nouvel état.
 #[tauri::command]
-pub(crate) async fn mcp_set(state: State<'_, crate::AppState>, enabled: bool, accounts: Vec<String>) -> Result<Status, String> {
+pub(crate) async fn mcp_set(
+    state: State<'_, crate::AppState>,
+    enabled: bool,
+    accounts: Vec<String>,
+    drafts: bool,
+) -> Result<Status, String> {
     let cache = std::sync::Arc::clone(&state.cache);
     tauri::async_runtime::spawn_blocking(move || {
         let known: Vec<String> = crate::router::lock_cache(&cache).accounts()?.into_iter().map(|a| a.id).collect();
         let accounts: Vec<String> = accounts.into_iter().filter(|a| known.contains(a)).collect();
-        let settings = Settings { enabled: enabled && launch_command().is_ok(), accounts };
+        let settings = Settings { enabled: enabled && launch_command().is_ok(), accounts, drafts };
         let value = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
         crate::router::lock_cache(&cache).pref_set(PREF_KEY, Some(&value))?;
         crate::diag::report(&format_args!(
-            "accès MCP {} ({} compte(s))",
+            "accès MCP {} ({} compte(s), brouillons {})",
             if settings.enabled { "activé" } else { "désactivé" },
-            settings.accounts.len()
+            settings.accounts.len(),
+            if settings.drafts { "autorisés" } else { "refusés" }
         ));
         let synced = sync_vibe(&settings);
         let mut out = status(settings);
@@ -255,7 +273,11 @@ mod tests {
     fn mcp1_reglage_relu() {
         let mut cache = Cache::in_memory().unwrap();
         cache.pref_set(PREF_KEY, Some(r#"{"enabled":true,"accounts":["a1"]}"#)).unwrap();
-        assert_eq!(Settings::read(&cache), Settings { enabled: true, accounts: vec!["a1".into()] });
+        assert_eq!(
+            Settings::read(&cache),
+            Settings { enabled: true, accounts: vec!["a1".into()], drafts: false },
+            "réglage du lot MCP1 : brouillons refusés"
+        );
         cache.pref_set(PREF_KEY, Some("illisible")).unwrap();
         assert!(!Settings::read(&cache).enabled, "illisible : désactivé");
     }

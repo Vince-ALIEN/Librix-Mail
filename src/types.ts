@@ -335,6 +335,8 @@ export interface McpStatus {
   enabled: boolean;
   /** Comptes ouverts à l'accès. */
   accounts: string[];
+  /** Préparation de brouillons autorisée (lot MCP2), jamais d'envoi. */
+  drafts: boolean;
   /** Pourquoi l'accès n'est pas proposé ici (version portable, Flatpak, Snap) ; vide sinon. */
   unsupported: string;
   /** Mistral Vibe a déjà été lancé sur cet ordinateur (dossier ~/.vibe). */

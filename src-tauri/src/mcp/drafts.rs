@@ -287,6 +287,51 @@ fn text_to_html(text: &str) -> String {
     html
 }
 
+/// Signature ajoutée d'office, comme dans la rédaction (`signatureBlock`,
+/// `src/settings.ts`) : celle par défaut du compte, si le réglage « signature
+/// sur les nouveaux messages » (ou « sur les réponses ») est coché. Elle
+/// repasse par la liste blanche des messages, comme à son enregistrement.
+fn signature_block(cache: &Cache, account: &str, reply: bool) -> String {
+    let Some(settings) = cache
+        .prefs(&["librix.mail"])
+        .ok()
+        .and_then(|prefs| prefs.into_iter().next())
+        .and_then(|(_, value)| serde_json::from_str::<Value>(&value).ok())
+    else {
+        return String::new();
+    };
+    let wanted = if reply { "signatureOnReplies" } else { "signatureOnNew" };
+    if !settings[wanted].as_bool().unwrap_or(true) {
+        return String::new();
+    }
+    let text_of = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let set = &settings["signatureSets"][account];
+    let (id, html, text) = if set.is_object() {
+        let list = set["list"].as_array().map_or_default(Vec::as_slice);
+        let default_id = &set["defaultId"];
+        let Some(entry) = list.iter().find(|e| &e["id"] == default_id).or_else(|| list.first()) else {
+            return String::new();
+        };
+        (text_of(&entry["id"]), text_of(&entry["html"]), text_of(&entry["text"]))
+    } else {
+        // Avant le lot T4 : une signature par compte.
+        ("s1".to_owned(), text_of(&settings["htmlSignatures"][account]), text_of(&settings["signatures"][account]))
+    };
+    let content = if html.trim().is_empty() {
+        let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+        let lines: Vec<String> = text.trim_end().lines().map(|l| if l.is_empty() { "<br>".to_owned() } else { escape(l) }).collect();
+        lines.join("<br>")
+    } else {
+        crate::sanitize::simplify(html.trim())
+    };
+    if content.trim().is_empty() {
+        return String::new();
+    }
+    let mark: String = id.chars().filter(char::is_ascii_alphanumeric).collect();
+    let mark = if mark.is_empty() { "1".to_owned() } else { mark };
+    format!("<p><br></p><div data-signature=\"{mark}\">{content}</div>")
+}
+
 /// Brouillon de la rédaction d'après une demande ; une réponse reprend les
 /// en-têtes de discussion, l'objet et l'expéditeur du message d'origine.
 fn draft_of(cache: &mut Cache, account: &str, request: &Request) -> Result<mail_core::compose::Draft, String> {
@@ -318,6 +363,7 @@ fn draft_of(cache: &mut Cache, account: &str, request: &Request) -> Result<mail_
             draft.subject = if already { subject.to_owned() } else { format!("Re: {subject}") };
         }
     }
+    draft.html.push_str(&signature_block(cache, account, request.reply_to.is_some()));
     Ok(draft)
 }
 
@@ -475,5 +521,31 @@ mod tests {
         assert_eq!(draft.subject, "Re: Devis");
         assert_eq!(draft.in_reply_to.as_deref(), Some("<m7@exemple.fr>"));
         assert_eq!(draft.references.as_deref(), Some("<m6@exemple.fr> <m7@exemple.fr>"));
+        assert!(!draft.html.contains("data-signature"), "aucune signature enregistrée");
+    }
+
+    #[test]
+    fn mcp2_signature_du_compte() {
+        let mut cache = Cache::in_memory().unwrap();
+        let settings = json!({
+            "signatureOnNew": true,
+            "signatureOnReplies": false,
+            "signatureSets": { "a1": { "defaultId": "s2", "list": [
+                { "id": "s1", "name": "", "html": "<p>Autre</p>", "text": "" },
+                { "id": "s2", "name": "", "html": "<p><b>Vincent</b><script>x()</script></p>", "text": "" }
+            ] } },
+            "signatures": { "a2": "Vincent\n<Librix>" }
+        });
+        cache.pref_set("librix.mail", Some(&settings.to_string())).unwrap();
+        let new = draft_of(&mut cache, "a1", &Request { text: "Bonjour".into(), ..Request::default() }).unwrap();
+        assert!(new.html.starts_with("<p>Bonjour</p><p><br></p><div data-signature=\"s2\">"), "{}", new.html);
+        assert!(new.html.contains("<b>Vincent</b>") && !new.html.contains("Autre"), "{}", new.html);
+        assert!(!new.html.contains("<script"), "signature nettoyée : {}", new.html);
+        // Ancienne signature en texte simple, échappée.
+        let old = draft_of(&mut cache, "a2", &Request { text: "Bonjour".into(), ..Request::default() }).unwrap();
+        assert!(old.html.contains("Vincent<br>&lt;Librix&gt;"), "{}", old.html);
+        // Réglage « signature sur les réponses » décoché.
+        assert_eq!(signature_block(&cache, "a1", true), "");
+        assert_eq!(signature_block(&cache, "inconnu", false), "");
     }
 }

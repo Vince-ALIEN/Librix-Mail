@@ -43,6 +43,12 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 opener = { version = "0.8", default-features = false }
 # Type réel d'une pièce jointe d'après ses premiers octets.
 infer = "0.22"
+# Accès MCP (lot MCP1) : dossier des données retrouvé comme Tauri le calcule
+# (même version que celle de Tauri), et déclaration du serveur dans la
+# configuration de Mistral Vibe sans toucher au reste du fichier (version
+# déjà dans l'arbre).
+dirs = "7"
+toml_edit = "0.25"
 # Nettoyage du HTML des messages par liste blanche (citations, brouillons).
 ammonia = "4"
 mail-core = { path = "../crates/mail-core", features = ["serde"] }

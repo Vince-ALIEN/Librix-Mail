@@ -225,6 +225,16 @@ pub(crate) fn read(key: &str, label: &str) -> Result<Option<String>, String> {
     read_migrating(&Keyring { service: SERVICE, label }, &Keyring { service: OLD_SERVICE, label }, key, PIECE)
 }
 
+/// Lit un secret sans jamais rien écrire (accès MCP, lot MCP1) : ni reprise
+/// depuis l'ancien service, ni mode portable (le coffre n'est ouvert que par
+/// l'application).
+pub(crate) fn read_existing(key: &str, label: &str) -> Result<Option<String>, String> {
+    if crate::portable::is_portable() {
+        return Err(tr!("version portable : accès indisponible").into());
+    }
+    read_in(&Keyring { service: SERVICE, label }, key)
+}
+
 /// Enregistre un secret, découpé si le trousseau du système l'exige.
 pub(crate) fn write(key: &str, label: &str, value: &str) -> Result<(), String> {
     if crate::portable::is_portable() {

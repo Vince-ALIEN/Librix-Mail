@@ -47,6 +47,8 @@ const COMMANDS: &[&str] = &[
     "junk_forget",
     "junk_bootstrap",
     "junk_sort",
+    "mcp_status",
+    "mcp_set",
     "send_message",
     "cancel_send",
     "take_failed_sends",

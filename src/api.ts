@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, CalEvent, CipherChoice, Contact, CorrespondentInfo, Detected, Draft, DraftContent, FlushReport, FolderConversations, FolderListing, FolderRole, ImportReport, Invitation, InvitationAnswer, Message, MessageSummary, MoveReport, NewVersion, PimCollection, PimSyncReport, PrefetchReport, RecipientCheck, RestoreReport, ReturnedMessage, SavedDraft, ScheduledItem, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, OAuthStatus, SearchCursor, SearchReport, Security, SigningAccount, SmimeIdentity, Suggestion, Task, TestReport, UpdateChannel } from "./types";
+import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, CalEvent, CipherChoice, Contact, CorrespondentInfo, Detected, Draft, DraftContent, FlushReport, FolderConversations, FolderListing, FolderRole, ImportReport, Invitation, InvitationAnswer, Message, MessageSummary, MoveReport, NewVersion, PimCollection, PimSyncReport, PrefetchReport, RecipientCheck, RestoreReport, ReturnedMessage, SavedDraft, ScheduledItem, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, McpStatus, OAuthStatus, SearchCursor, SearchReport, Security, SigningAccount, SmimeIdentity, Suggestion, Task, TestReport, UpdateChannel } from "./types";
 import type { ListSync } from "./lists";
 import type { FailedSend } from "./windows";
 import type * as Mock from "./mock";
@@ -159,6 +159,10 @@ export const api = {
 
   /** « Oublier l'apprentissage » (lot SP2). */
   junkForget: (): Promise<JunkStatus> => (inTauri ? invoke("junk_forget") : mock.junkForget()),
+  /** Accès des assistants IA par MCP (lot MCP1) : état, puis réglage (rend le nouvel état). */
+  mcpStatus: (): Promise<McpStatus> => (inTauri ? invoke("mcp_status") : mock.mcpStatus()),
+  mcpSet: (enabled: boolean, accounts: string[]): Promise<McpStatus> =>
+    inTauri ? invoke("mcp_set", { enabled, accounts }) : mock.mcpStatus(),
 
   /** « Apprendre de mes dossiers » (lot SP2) : indésirables déjà rangés et messages lus de la réception. */
   junkBootstrap: (): Promise<JunkStatus> => (inTauri ? invoke("junk_bootstrap") : mock.junkBootstrap()),

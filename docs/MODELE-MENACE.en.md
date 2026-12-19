@@ -125,6 +125,18 @@ A backup, a portable vault, an invitation or a contact card saved on disk.
 - On-disk log (`logfile.rs`, RC2 batch): `logs` folder in the application data (in portable mode, `data/logs`), files are `0600` on Linux, at most five files of 1 MB. It only receives diagnostic texts that are already cleaned: never a password, a token, an authentication command or message content. Addresses are reduced to their first letter and their domain; only the detailed mode, turned on by the user, keeps them in full, and it turns itself off after 24 hours.
 - Portable version on Windows: the only trace on the PC is the notification registration in the user's registry (`HKCU\Software\Classes\AppUserModelId\fr.librixmail.portable`, name and icon), removed on close (RC2 batch). These two registry calls are `unsafe` code, one call per block, each justified (`portable.rs`).
 
+### An AI assistant (MCP access, batch MCP1)
+
+Settings › AI assistants lets an assistant installed on the computer (Mistral Vibe, on the command line or in Vibe Desktop local sessions) read mail through the MCP protocol. What the assistant reads goes to the model it uses: to Mistral for an online model, nowhere for a local model. The main danger is prompt injection: a received message may contain instructions aimed at the model.
+
+- Off by default; turned on by the user, account by account. The setting is in the encrypted cache and read again at every tool call: turned off in Settings, access is refused at once, even by a server already running.
+- No network port: the assistant starts `librixmail --mcp` under the user's account and talks to it on stdin and stdout (`mcp/protocol.rs`, lines of 256 KiB at most). The server does not start Tauri and does not wake the open instance.
+- Read-only, at three levels: four reading tools (accounts, folders, search, reading a message), none to send, move, delete, flag or download; database opened with `SQLITE_OPEN_READ_ONLY` and `query_only` (`cache::open_profile_read_only`); cache key read from the keyring without ever creating one, nor encrypting, setting aside or upgrading the cache. A prompt injection therefore cannot do anything in Librix Mail; it can mislead the assistant about what it tells the user, or make it use its other tools: the settings page says so, and every message text returned carries a warning to the model.
+- The text of an encrypted (S/MIME) message is never returned; the body is returned as text, without HTML or attachments (names only), 20,000 characters at most; a search returns 50 messages at most.
+- Librix Mail only writes its `librix` entry of `mcp_servers` in `~/.vibe/config.toml` (added, replaced or removed), keeping the rest of the file as is (`toml_edit`), and nothing if Vibe has never been started or the file is unreadable.
+- Separate log (`logs/mcp.log`, `0600`): the tool, the number of results and the duration, never the content.
+- Limits: portable, Flatpak and Snap versions excluded (vault, sandbox); another program of the user could start `librixmail --mcp` itself, but it can already read the keyring and the cache with the same rights (see above); on macOS, an "ad hoc" signed application changes signature with each version and the keyring then asks for permission again.
+
 ### A compromised or vulnerable dependency
 
 - `cargo deny` (security advisories, licences, origin, duplicates) and `npm audit` on every `make audit`; `Cargo.lock` and `package-lock.json` versioned.

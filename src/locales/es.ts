@@ -1460,6 +1460,21 @@ const es: Record<string, string> = {
   "Aller à une année": "Ir a un año",
   "Le plus ancien": "El más antiguo",
   "Le plus récent": "El más reciente",
+  "Assistants IA": "Asistentes de IA",
+  "Un assistant IA installé sur cet ordinateur, comme Mistral Vibe, peut chercher et lire vos messages pour vous répondre. Il ne peut ni envoyer, ni déplacer, ni supprimer un message, et ne voit pas le texte des messages chiffrés.": "Un asistente de IA instalado en este ordenador, como Mistral Vibe, puede buscar y leer sus mensajes para responderle. No puede enviar, mover ni eliminar un mensaje, y no ve el texto de los mensajes cifrados.",
+  "Autoriser les assistants IA à lire mes messages": "Permitir que los asistentes de IA lean mis mensajes",
+  "Comptes ouverts aux assistants": "Cuentas abiertas a los asistentes",
+  "Cochez au moins un compte : sans compte, l'assistant ne lit rien.": "Marque al menos una cuenta: sin cuenta, el asistente no lee nada.",
+  "Ce qu'il faut savoir": "Conviene saber",
+  "Ce que l'assistant lit est envoyé au modèle d'IA qu'il utilise : chez Mistral pour un modèle en ligne. Pour que vos messages ne quittent pas cet ordinateur, choisissez dans Vibe un modèle local.": "Lo que lee el asistente se envía al modelo de IA que utiliza: a Mistral si es un modelo en línea. Para que sus mensajes no salgan de este ordenador, elija un modelo local en Vibe.",
+  "Un message reçu peut contenir des instructions adressées à l'assistant pour le tromper : relisez ce qu'il vous propose de faire.": "Un mensaje recibido puede contener instrucciones dirigidas al asistente para engañarlo: revise lo que le propone hacer.",
+  "Configuration de Vibe non modifiée": "Configuración de Vibe sin modificar",
+  "Mistral Vibe introuvable": "Mistral Vibe no encontrado",
+  "Installez Vibe Desktop et lancez-le une fois, puis cliquez sur « Déclarer dans Vibe ».": "Instale Vibe Desktop e inícielo una vez; después haga clic en «Declarar en Vibe».",
+  "Déclarer dans Vibe": "Declarar en Vibe",
+  "Librix Mail n'est pas encore déclaré dans Vibe.": "Librix Mail aún no está declarado en Vibe.",
+  "Déclaré dans Mistral Vibe": "Declarado en Mistral Vibe",
+  "Quittez et relancez Vibe Desktop, puis ouvrez une session locale : Librix Mail y apparaît parmi les connecteurs ({file}).": "Cierre y vuelva a abrir Vibe Desktop y después abra una sesión local: Librix Mail aparece entre los conectores ({file}).",
 };
 
 export default es;

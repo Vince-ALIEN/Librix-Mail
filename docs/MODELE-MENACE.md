@@ -125,6 +125,18 @@ Une sauvegarde, un coffre portable, une invitation ou une carte de visite enregi
 - Journal sur disque (`logfile.rs`, lot RC2) : dossier `logs` des données de l'application (en mode portable, `data/logs`), fichiers en `0600` sous Linux, cinq fichiers de 1 Mo au plus. Il ne reçoit que des textes de diagnostic déjà nettoyés : jamais de mot de passe, de jeton, de commande d'authentification ni de contenu de message. Les adresses y sont réduites à leur première lettre et à leur domaine ; seul le mode détaillé, activé par l'utilisateur, les garde en entier, et il se coupe au bout de 24 heures.
 - Version portable sous Windows : seule trace sur le PC, la déclaration des notifications dans le registre de l'utilisateur (`HKCU\Software\Classes\AppUserModelId\fr.librixmail.portable`, nom et icône), retirée à la fermeture (lot RC2). Ces deux appels au registre sont du code `unsafe`, un appel par bloc, justifié (`portable.rs`).
 
+### Un assistant IA (accès MCP, lot MCP1)
+
+Paramètres › Assistants IA permet à un assistant installé sur l'ordinateur (Mistral Vibe, en ligne de commande ou dans les sessions locales de Vibe Desktop) de lire le courrier par le protocole MCP. Ce que l'assistant lit part vers le modèle qu'il utilise : chez Mistral pour un modèle en ligne, nulle part pour un modèle local. Le danger principal est l'injection de consignes : un message reçu peut contenir des instructions adressées au modèle.
+
+- Désactivé par défaut ; activé par l'utilisateur, compte par compte. Le réglage est dans le cache chiffré et relu à chaque appel d'outil : coupé dans Paramètres, l'accès est refusé aussitôt, même par un serveur déjà lancé.
+- Aucun port réseau : c'est l'assistant qui lance `librixmail --mcp` sous le compte de l'utilisateur, et lui parle sur stdin et stdout (`mcp/protocol.rs`, une ligne de 256 Kio au plus). Le serveur ne démarre pas Tauri et ne réveille pas l'instance ouverte.
+- Lecture seule, à trois niveaux : quatre outils de lecture (comptes, dossiers, recherche, lecture d'un message), aucun pour envoyer, déplacer, supprimer, marquer ou télécharger ; base ouverte avec `SQLITE_OPEN_READ_ONLY` et `query_only` (`cache::open_profile_read_only`) ; clé du cache lue dans le trousseau sans jamais en créer, ni chiffrer, mettre de côté ou mettre à jour le cache. Une injection de consignes ne peut donc rien faire dans Librix Mail ; elle peut tromper l'assistant sur ce qu'il dit à l'utilisateur, ou lui faire utiliser ses autres outils : la rubrique le rappelle, et chaque texte de message rendu est accompagné d'un avertissement au modèle.
+- Le texte d'un message chiffré (S/MIME) n'est jamais rendu ; le corps est rendu en texte, sans HTML ni pièce jointe (noms seulement), 20 000 caractères au plus ; une recherche rend 50 messages au plus.
+- Librix Mail n'écrit dans `~/.vibe/config.toml` que son entrée `librix` de `mcp_servers` (ajoutée, remplacée ou retirée), le reste du fichier gardé tel quel (`toml_edit`), et rien si Vibe n'a jamais été lancé ou si le fichier est illisible.
+- Journal à part (`logs/mcp.log`, `0600`) : l'outil, le nombre de résultats et la durée, jamais le contenu.
+- Limites : version portable, Flatpak et Snap exclues (coffre, bac à sable) ; un autre programme de l'utilisateur pourrait lancer `librixmail --mcp` lui-même, mais il lit déjà le trousseau et le cache avec les mêmes droits (voir plus haut) ; sous macOS, une application signée « ad hoc » change de signature à chaque version et le trousseau redemande alors l'autorisation.
+
 ### Une dépendance compromise ou vulnérable
 
 - `cargo deny` (avis de sécurité, licences, provenance, doublons) et `npm audit` à chaque `make audit` ; `Cargo.lock` et `package-lock.json` versionnés.

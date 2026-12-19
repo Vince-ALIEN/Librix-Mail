@@ -56,6 +56,8 @@
     "allow-undo-junk",
     "allow-junk-status",
     "allow-junk-forget",
+    "allow-mcp-status",
+    "allow-mcp-set",
     "allow-junk-bootstrap",
     "allow-junk-sort",
     "allow-send-message",

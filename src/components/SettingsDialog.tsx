@@ -5,6 +5,7 @@ import { BridgeCertificate, isLoopback } from "./BridgeCertificate";
 import { AgendaSection } from "./AgendaSection";
 import { RulesSection } from "./RulesSection";
 import { SecuritySection } from "./SecuritySection";
+import { AssistantsSection } from "./AssistantsSection";
 import { TemplatesSection } from "./TemplatesSection";
 import { LabelsSection } from "./LabelsSection";
 import { JunkSettings } from "./JunkSettings";
@@ -116,7 +117,7 @@ type Notify = (title: string, body?: string, intent?: "success" | "error" | "inf
 
 // ------------------------------------------------------------------ fenêtre
 
-type Section = "accounts" | "general" | "mail" | "absence" | "templates" | "labels" | "security" | "rules" | "agenda" | "backup" | "about";
+type Section = "accounts" | "general" | "mail" | "absence" | "templates" | "labels" | "security" | "assistants" | "rules" | "agenda" | "backup" | "about";
 
 interface Props {
   open: boolean;
@@ -152,6 +153,7 @@ export function SettingsDialog({ open, onClose, accounts, onChanged, notify, the
     { id: "templates", label: t("Modèles"), icon: <Icon name="template" />, ready: true },
     { id: "labels", label: t("Étiquettes"), icon: <Icon name="label" />, ready: true },
     { id: "security", label: t("Sécurité"), icon: <Icon name="security" />, ready: true },
+    { id: "assistants", label: t("Assistants IA"), icon: <Icon name="assistant" />, ready: true },
     { id: "rules", label: t("Règles"), icon: <Icon name="filter" />, ready: true },
     { id: "agenda", label: t("Agenda"), icon: <Icon name="calendar" />, ready: true },
     { id: "backup", label: t("Sauvegarde"), icon: <Icon name="sync" />, ready: true },
@@ -197,6 +199,7 @@ export function SettingsDialog({ open, onClose, accounts, onChanged, notify, the
             {section === "backup" && <BackupSection accountCount={accounts.length} />}
             {section === "mail" && <MailSection accounts={accounts} guard={guard} />}
             {section === "absence" && <AbsenceSection accounts={accounts} />}
+            {section === "assistants" && <AssistantsSection accounts={accounts} />}
             {section === "templates" && <TemplatesSection accounts={accounts} pending={guard.pending} />}
             {section === "labels" && <LabelsSection />}
             {section === "security" && <SecuritySection accounts={accounts} />}

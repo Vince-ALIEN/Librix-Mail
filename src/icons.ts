@@ -15,6 +15,7 @@ import {
   AtSign,
   Bell,
   Bold,
+  Bot,
   CalendarClock,
   CalendarDays,
   Check,
@@ -230,6 +231,7 @@ export const ICONS = {
   address: AtSign,
   // Sécurité
   security: Shield,
+  assistant: Bot,
   "signature-ok": ShieldCheck,
   "signature-bad": ShieldX,
   "signature-unknown": ShieldQuestion,

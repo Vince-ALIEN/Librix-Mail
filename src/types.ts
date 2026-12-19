@@ -330,6 +330,22 @@ export interface JunkStatus {
   ready: boolean;
 }
 
+/** Accès des assistants IA par MCP (lot MCP1), tel que l'application le voit. */
+export interface McpStatus {
+  enabled: boolean;
+  /** Comptes ouverts à l'accès. */
+  accounts: string[];
+  /** Pourquoi l'accès n'est pas proposé ici (version portable, Flatpak, Snap) ; vide sinon. */
+  unsupported: string;
+  /** Mistral Vibe a déjà été lancé sur cet ordinateur (dossier ~/.vibe). */
+  vibeFound: boolean;
+  configFile: string;
+  /** Serveur déclaré dans la configuration de Vibe. */
+  declared: boolean;
+  /** Problème avec la configuration de Vibe ; vide sinon. */
+  problem: string;
+}
+
 /** Sensibilité du tri automatique (lot SP3). */
 export type JunkSensitivity = "careful" | "normal" | "strict";
 

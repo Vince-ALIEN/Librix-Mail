@@ -2730,6 +2730,7 @@ version = "0.8.1"
 dependencies = [
  "ammonia",
  "chacha20",
+ "dirs",
  "getrandom 0.2.17",
  "hmac 0.13.0",
  "imap-lite",
@@ -2754,6 +2755,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
+ "toml_edit 0.25.17+spec-1.1.0",
  "tray-icon",
  "windows",
  "windows-sys 0.61.2",
@@ -5567,6 +5569,7 @@ dependencies = [
  "indexmap 2.14.2",
  "toml_datetime 1.1.2+spec-1.1.0",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.4",
 ]
 

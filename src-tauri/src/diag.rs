@@ -96,7 +96,7 @@ impl Drop for Timed {
 }
 
 /// Remplace les caractères dangereux pour un terminal et coupe les messages trop longs.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len().min(MAX_CHARS + 1));
     for (count, c) in text.chars().enumerate() {
         if count == MAX_CHARS {

@@ -29,6 +29,7 @@ mod imip;
 mod journal;
 mod json;
 mod logfile;
+mod mcp;
 mod mdn;
 mod migrate;
 mod mimeparse;
@@ -378,6 +379,18 @@ fn on_event(app: &tauri::AppHandle, event: &tauri::RunEvent) {
     }
 }
 
+/// Lancé avec `--mcp` ? Serveur MCP sur stdio au lieu de l'application (lot MCP1).
+#[must_use]
+pub fn is_mcp_launch() -> bool {
+    std::env::args_os().nth(1).is_some_and(|arg| arg == mcp::ARG)
+}
+
+/// Serveur MCP sur stdio, sans fenêtre (lot MCP1) : rend le code de sortie.
+#[must_use]
+pub fn run_mcp() -> i32 {
+    mcp::serve()
+}
+
 /// Lance l'application.
 ///
 /// # Panics
@@ -525,6 +538,9 @@ pub fn run() {
             // Index plein texte (lot VT2), tenu à jour en arrière-plan.
             if let Some(state) = app.try_state::<AppState>() {
                 search_index::start(Arc::clone(&state.cache));
+                // Accès MCP activé : déclaration dans Vibe tenue à jour (lot MCP1).
+                let cache = Arc::clone(&state.cache);
+                std::thread::spawn(move || mcp::refresh_at_startup(&cache));
             }
             // Fenêtre principale (stockage du moteur web dans `data` en mode portable).
             diag::step("surveillance des boîtes lancée");
@@ -672,6 +688,8 @@ pub fn run() {
             commands::read_invitation,
             commands::answer_invitation,
             commands::answer_event,
+            mcp::mcp_status,
+            mcp::mcp_set,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au lancement de Librix Mail")

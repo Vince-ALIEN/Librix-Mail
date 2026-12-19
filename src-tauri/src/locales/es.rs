@@ -408,4 +408,8 @@ pub(super) static ES: &[(&str, &str)] = &[
     ("Réception non confirmée par le serveur : vérifiée avant un nouvel essai.", "Recepción no confirmada por el servidor: se comprobará antes de volver a intentarlo."),
     ("Aucun dossier « Courrier indésirable » sur ce compte.", "No hay carpeta «Correo no deseado» en esta cuenta."),
     ("Message introuvable dans le dossier où il a été rangé.", "Mensaje no encontrado en la carpeta en la que se guardó."),
+    ("La version portable ne propose pas cet accès : ses données ne s'ouvrent qu'avec le mot de passe maître.", "La versión portátil no ofrece este acceso: sus datos solo se abren con la contraseña maestra."),
+    ("Cet accès n'est pas encore proposé dans les versions Flatpak et Snap : leur bac à sable empêche un assistant de lancer Librix Mail.", "Este acceso aún no se ofrece en las versiones Flatpak y Snap: su entorno aislado impide que un asistente inicie Librix Mail."),
+    ("Emplacement de Librix Mail introuvable.", "No se encuentra la ubicación de Librix Mail."),
+    ("{file} illisible, laissé tel quel : {e}", "{file} ilegible, se deja sin cambios: {e}"),
 ];

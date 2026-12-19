@@ -1,7 +1,7 @@
 // Maquette JS utilisée seulement hors de Tauri (aperçu navigateur).
 // Mêmes règles que le Rust : même compte = déplacement simple,
 // autre compte = copie avec nouvel identifiant puis suppression de la source.
-import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, ReturnedMessage, ScheduledItem, FolderConversations, CalEvent, Contact, Draft, DraftContent, PimCollection, Suggestion, Folder, FolderListing, FolderRole, Message, MessageSummary, MoveReport, NewVersion, RestoreReport, SavedDraft, Task, TestReport, Detected, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, OAuthStatus, SearchCursor, SearchReport } from "./types";
+import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, ReturnedMessage, ScheduledItem, FolderConversations, CalEvent, Contact, Draft, DraftContent, PimCollection, Suggestion, Folder, FolderListing, FolderRole, Message, MessageSummary, MoveReport, NewVersion, RestoreReport, SavedDraft, Task, TestReport, Detected, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, McpStatus, OAuthStatus, SearchCursor, SearchReport } from "./types";
 import { groupAddresses } from "./contact-groups";
 
 const now = Math.floor(Date.now() / 1000);
@@ -968,6 +968,19 @@ export async function junkStatus(): Promise<JunkStatus> {
   const spam = learned.filter(Boolean).length;
   const ham = learned.length - spam;
   return { spam, ham, needed: 20, ready: spam >= 20 && ham >= 20 };
+}
+
+/** Accès MCP (lot MCP1) : réservé à l'application de bureau. */
+export async function mcpStatus(): Promise<McpStatus> {
+  return {
+    enabled: false,
+    accounts: [],
+    unsupported: desktopOnly,
+    vibeFound: false,
+    configFile: "",
+    declared: false,
+    problem: "",
+  };
 }
 
 export async function junkForget(): Promise<JunkStatus> {

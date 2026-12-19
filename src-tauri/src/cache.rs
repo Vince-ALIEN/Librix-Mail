@@ -1130,7 +1130,51 @@ pub(crate) fn open_profile(path: &Path) -> Res<Cache> {
     }
 }
 
-fn role_to_str(role: FolderRole) -> &'static str {
+/// Version de la base à partir de laquelle l'accès MCP la lit (lot MCP1) :
+/// une base plus ancienne n'a pas encore été mise à jour par l'application.
+const READ_ONLY_MIN_VERSION: i64 = 5;
+
+/// Ouvre le cache du profil en lecture seule, pour l'accès MCP (lot MCP1),
+/// pendant que l'application peut l'utiliser (journal WAL). Contrairement à
+/// [`open_profile`], rien n'est jamais écrit : ni clé créée dans le
+/// trousseau, ni cache chiffré au passage, ni cache mis de côté, ni schéma
+/// mis à jour.
+///
+/// # Errors
+/// Cache absent, clé absente du trousseau ou différente, base trop ancienne.
+pub(crate) fn open_profile_read_only(path: &Path) -> Res<Cache> {
+    if !path.is_file() {
+        return Err(tr!("cache local introuvable : ouvrez Librix Mail une première fois").into());
+    }
+    // Trousseau indisponible : l'application garde alors le cache en clair.
+    let key = if is_plain(path) {
+        None
+    } else {
+        let hex = crate::secrets::read_existing(KEY_ENTRY, key_label())?.ok_or_else(|| tr!("clé du cache local absente du trousseau"))?;
+        Some(CacheKey::from_hex(&hex).ok_or_else(|| tr!("clé du cache local illisible"))?)
+    };
+    sqlcipher_ready();
+    let flags =
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX | rusqlite::OpenFlags::SQLITE_OPEN_URI;
+    let conn = Connection::open_with_flags(path, flags).map_err(sql)?;
+    if let Some(key) = &key {
+        conn.execute_batch(&format!("PRAGMA key = \"{}\";", key.sqlcipher())).map_err(sql)?;
+    }
+    conn.execute_batch("PRAGMA temp_store = MEMORY; PRAGMA query_only = ON; PRAGMA busy_timeout = 3000;").map_err(sql)?;
+    let version: i64 = match conn.query_row("PRAGMA user_version", params![], |r| r.get(0)) {
+        Ok(version) => version,
+        Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::NotADatabase => {
+            return Err(tr!("cache local illisible avec la clé du trousseau").into());
+        }
+        Err(e) => return Err(sql(e)),
+    };
+    if version < READ_ONLY_MIN_VERSION {
+        return Err(tr!("cache local d'une version précédente : ouvrez Librix Mail une fois pour le mettre à jour").into());
+    }
+    Ok(Cache::wrap(conn))
+}
+
+pub(crate) fn role_to_str(role: FolderRole) -> &'static str {
     match role {
         FolderRole::Inbox => "inbox",
         FolderRole::Drafts => "drafts",
@@ -1551,14 +1595,19 @@ impl Cache {
         conn.execute_batch(SEARCH_SCHEMA).map_err(sql)?;
         // Lot SP2 : filtre des indésirables.
         conn.execute_batch(SPAM_SCHEMA).map_err(sql)?;
-        Ok(Self {
+        Ok(Self::wrap(conn))
+    }
+
+    /// Cache autour d'une base déjà prête.
+    fn wrap(conn: Connection) -> Self {
+        Self {
             conn,
             ids: HashMap::new(),
             reverse: HashMap::new(),
             next_id: ID_BASE,
             revisions: Revisions::starting_now(),
             conversations: HashMap::new(),
-        })
+        }
     }
 
     // ------------------------------------------------------------ identifiants
@@ -2765,6 +2814,26 @@ impl Cache {
             let (d, r) = (bind(cursor.date.into(), &mut values), bind(cursor.row.into(), &mut values));
             conditions.push(format!("(m.date < {d} OR (m.date = {d} AND m.rowid < {r}))"));
         }
+        let mut rows = self.search_rows(&conditions, values, limit)?;
+        let next = if rows.len() > limit {
+            rows.truncate(limit);
+            rows.last().map(|(_, _, h, row)| SearchCursor { date: h.date, row: *row })
+        } else {
+            None
+        };
+        let results = rows.into_iter().map(|(account, path, h, _)| self.summary(&account, &path, h)).collect();
+        Ok(LocalSearch { results, next, without_body })
+    }
+
+    /// Messages trouvés par les conditions d'une recherche, plus récents
+    /// d'abord : `limit` plus un au plus (le dernier dit s'il y a une suite),
+    /// avec le dossier, le compte et le rang de chacun.
+    fn search_rows(
+        &self,
+        conditions: &[String],
+        mut values: Vec<rusqlite::types::Value>,
+        limit: usize,
+    ) -> Res<Vec<(String, String, Header, i64)>> {
         // Un de plus que la page : dit s'il y a une suite.
         let limit_param = bind(i64::try_from(limit.saturating_add(1)).unwrap_or(i64::MAX).into(), &mut values);
         let sql_text = format!(
@@ -2773,7 +2842,7 @@ impl Cache {
              FROM messages m WHERE {} ORDER BY m.date DESC, m.rowid DESC LIMIT {limit_param}",
             conditions.join(" AND "),
         );
-        let mut rows: Vec<(String, String, Header, i64)> = {
+        let rows: Vec<(String, String, Header, i64)> = {
             let mut stmt = self.conn.prepare(&sql_text).map_err(sql)?;
             let mapped = stmt
                 .query_map(rusqlite::params_from_iter(values.iter()), |r| {
@@ -2802,14 +2871,39 @@ impl Cache {
                 .map_err(sql)?;
             mapped.collect::<Result<Vec<_>, _>>().map_err(sql)?
         };
-        let next = if rows.len() > limit {
-            rows.truncate(limit);
-            rows.last().map(|(_, _, h, row)| SearchCursor { date: h.date, row: *row })
-        } else {
-            None
-        };
-        let results = rows.into_iter().map(|(account, path, h, _)| self.summary(&account, &path, h)).collect();
-        Ok(LocalSearch { results, next, without_body })
+        Ok(rows)
+    }
+
+    /// Recherche de l'accès MCP (lot MCP1) : critères de `query` (vides :
+    /// les messages les plus récents), dans les comptes `accounts` seulement
+    /// et, si `folder` est donné, dans ce dossier. Rend au plus `limit`
+    /// messages, plus récents d'abord, et dit s'il y en a d'autres.
+    ///
+    /// # Errors
+    /// Erreur de la base.
+    pub(crate) fn search_scoped(
+        &mut self,
+        query: &SearchQuery,
+        accounts: &[String],
+        folder: Option<&str>,
+        limit: usize,
+    ) -> Res<(Vec<MessageSummary>, bool)> {
+        if accounts.is_empty() || limit == 0 {
+            return Ok((Vec::new(), false));
+        }
+        let mut values: Vec<rusqlite::types::Value> = Vec::new();
+        let mut conditions = search_conditions(query, &mut values);
+        let listed: Vec<String> = accounts.iter().map(|a| bind(a.clone().into(), &mut values)).collect();
+        conditions.push(format!("m.account IN ({})", listed.join(", ")));
+        if let Some(path) = folder {
+            let p = bind(path.to_owned().into(), &mut values);
+            conditions.push(format!("m.path = {p}"));
+        }
+        let mut rows = self.search_rows(&conditions, values, limit)?;
+        let more = rows.len() > limit;
+        rows.truncate(limit);
+        let found = rows.into_iter().map(|(account, path, h, _)| self.summary(&account, &path, h)).collect();
+        Ok((found, more))
     }
 
     /// Messages en cache dont le corps ne l'est pas (lot VT3) : la recherche
@@ -3846,6 +3940,35 @@ mod tests {
             has_attachments: uid == 2,
             thread: None,
         }
+    }
+
+    #[test]
+    fn mcp1_lecture_seule_et_comptes_ouverts() {
+        let dir = std::env::temp_dir().join(format!("librix-mcp1-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("cache.sqlite");
+        assert!(open_profile_read_only(&path).is_err(), "cache absent : erreur, rien de créé");
+        assert!(!path.exists());
+        {
+            // Cache en clair (trousseau indisponible) : lu sans clé.
+            let mut c = Cache::open(&path).unwrap();
+            c.upsert_headers("a1", "INBOX", &[header(1, 100, false), header(2, 200, true)]).unwrap();
+            c.upsert_headers("a1", "Archives", &[header(3, 300, true)]).unwrap();
+            c.upsert_headers("a2", "INBOX", &[header(4, 400, false)]).unwrap();
+        }
+        let mut ro = open_profile_read_only(&path).unwrap();
+        let all = SearchQuery::default();
+        let (found, more) = ro.search_scoped(&all, &["a1".into()], None, 10).unwrap();
+        assert_eq!(found.iter().map(|m| m.uid).collect::<Vec<_>>(), vec![3, 2, 1], "compte a2 jamais rendu");
+        assert!(!more);
+        let (found, more) = ro.search_scoped(&all, &["a1".into(), "a2".into()], Some("INBOX"), 1).unwrap();
+        assert_eq!((found.iter().map(|m| m.uid).collect::<Vec<_>>(), more), (vec![4], true), "dossier, limite et suite");
+        let unread = SearchQuery::parse("est:nonlu").unwrap();
+        let (found, _) = ro.search_scoped(&unread, &["a1".into()], None, 10).unwrap();
+        assert_eq!(found.iter().map(|m| m.uid).collect::<Vec<_>>(), vec![1]);
+        assert!(ro.search_scoped(&all, &[], None, 10).unwrap().0.is_empty(), "aucun compte ouvert : rien");
+        assert!(ro.pref_set("librix.mcp", Some("{}")).is_err(), "aucune écriture possible");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

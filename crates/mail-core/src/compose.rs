@@ -556,6 +556,13 @@ pub fn new_message_id(from_email: &str, random: &[u8]) -> String {
 
 /// Valeur reprise d'un message reçu : les caractères de contrôle (CR isolé…)
 /// deviennent des espaces et ne peuvent pas ouvrir un nouvel en-tête.
+/// Liste de destinataires d'un en-tête, une adresse par ligne pliée ; un
+/// caractère de contrôle (retour à la ligne compris) devient une espace :
+/// aucun destinataire ne peut ajouter un en-tête (lot MCP2, revue de sécurité).
+fn address_list(list: &[String]) -> String {
+    list.iter().map(|a| no_controls(a)).collect::<Vec<_>>().join(",\r\n ")
+}
+
 fn no_controls(s: &str) -> String {
     s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
@@ -932,14 +939,14 @@ fn headers(draft: &Draft, date: i64, message_id: &str, keep_bcc: bool) -> String
     let _ = write!(h, "Date: {}\r\n", format_date_at(date, draft.utc_offset));
     let _ = write!(h, "From: {}\r\n", mailbox_after(&draft.from_name, &draft.from_email, "From: ".len()));
     if !draft.to.is_empty() {
-        let _ = write!(h, "To: {}\r\n", draft.to.join(",\r\n "));
+        let _ = write!(h, "To: {}\r\n", address_list(&draft.to));
     }
     if !draft.cc.is_empty() {
-        let _ = write!(h, "Cc: {}\r\n", draft.cc.join(",\r\n "));
+        let _ = write!(h, "Cc: {}\r\n", address_list(&draft.cc));
     }
     // Cci : jamais dans les en-têtes d'un message envoyé, seulement dans l'enveloppe SMTP.
     if keep_bcc && !draft.bcc.is_empty() {
-        let _ = write!(h, "Bcc: {}\r\n", draft.bcc.join(",\r\n "));
+        let _ = write!(h, "Bcc: {}\r\n", address_list(&draft.bcc));
     }
     let _ = write!(h, "Subject: {}\r\n", encode_header_after(&no_controls(&draft.subject), "Subject: ".len()));
     let _ = write!(h, "Message-ID: {message_id}\r\n");
@@ -1648,6 +1655,19 @@ mod tests {
         assert_eq!(header_value(&raw, "Bcc"), None);
         assert_eq!(header_value(&raw, "X-Piege"), None);
         assert_eq!(header_value(&raw, "In-Reply-To").as_deref(), Some("<abc@x> Bcc: espion@example.net"));
+    }
+
+    #[test]
+    fn recipients_cannot_open_a_new_header() {
+        // Lot MCP2, revue de sécurité : destinataire venu d'un assistant.
+        let mut d = draft();
+        d.to = vec!["Marie\r\nBcc: espion@example.net <marie@x.fr>".into()];
+        d.cc = vec!["a@x.fr\nX-Piege: 1".into()];
+        let raw = build(&d, 1_793_610_000, "<id1@mailo.com>");
+        let text = String::from_utf8(raw.clone()).unwrap();
+        assert!(text.split("\r\n").all(|l| !l.contains('\r') && !l.contains('\n')));
+        assert_eq!(header_value(&raw, "Bcc"), None);
+        assert_eq!(header_value(&raw, "X-Piege"), None);
     }
 
     #[test]

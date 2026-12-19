@@ -174,10 +174,12 @@ fn addresses(arguments: &Value, key: &str) -> Result<Vec<String>, String> {
         Some(_) => return Err(format!("« {key} » : une liste d'adresses est attendue.")),
     };
     let list: Vec<String> = list.into_iter().filter(|a| !a.is_empty()).collect();
-    if let Some(bad) = list.iter().find(|a| !valid_address(a)) {
-        return Err(format!("Adresse invalide dans « {key} » : {bad}"));
+    // Le texte entier, nom compris : un retour à la ligne ajouterait un en-tête.
+    if let Some(bad) = list.iter().find(|a| a.chars().any(char::is_control) || !valid_address(a)) {
+        return Err(format!("Adresse invalide dans « {key} » : {}", bad.escape_debug()));
     }
-    Ok(list)
+    // Seule l'adresse est gardée, sans le nom affiché.
+    Ok(list.iter().map(|a| mail_core::mime::parse_address(a).1).collect())
 }
 
 /// Demande de brouillon lue dans les arguments de l'outil.
@@ -399,6 +401,11 @@ mod tests {
         }
         assert_eq!(addresses(&json!({ "a": "a@x.fr, b@y.fr" }), "a").unwrap(), vec!["a@x.fr", "b@y.fr"]);
         assert!(addresses(&json!({ "a": ["a@x.fr", "pas une adresse"] }), "a").is_err());
+        assert_eq!(addresses(&json!({ "a": ["Marie <marie@x.fr>"] }), "a").unwrap(), vec!["marie@x.fr"], "nom affiché retiré");
+        for injected in ["Marie\r\nBcc: espion@y.fr <marie@x.fr>", "Marie\nBcc: espion@y.fr <marie@x.fr>", "marie@x.fr\r\nBcc: espion@y.fr"]
+        {
+            assert!(addresses(&json!({ "a": [injected] }), "a").is_err(), "en-tête injecté refusé : {injected:?}");
+        }
     }
 
     #[test]

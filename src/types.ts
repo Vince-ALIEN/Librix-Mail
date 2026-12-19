@@ -498,6 +498,10 @@ export interface Contact {
   emails: string[];
   phones: string[];
   organization: string;
+  /** Fonction (vCard `TITLE`). */
+  title?: string;
+  /** Site internet (premier `URL` de la vCard). */
+  url?: string;
   note: string;
   /** Groupe de contacts (lot GR). */
   group?: boolean;

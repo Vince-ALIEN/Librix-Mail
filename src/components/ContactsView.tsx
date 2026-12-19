@@ -56,6 +56,8 @@ const empty = (): Contact => ({
   emails: [""],
   phones: [""],
   organization: "",
+  title: "",
+  url: "",
   note: "",
 });
 
@@ -152,7 +154,7 @@ export function ContactsView({ accounts, onWrite, notify, version, prefill, onPr
     const all = (list ?? []).filter((c) => current === "all" || c.source === current);
     return q
       ? all.filter((c) =>
-          [c.name, c.givenName ?? "", c.familyName ?? "", c.organization, ...c.emails, ...c.phones].some((s) =>
+          [c.name, c.givenName ?? "", c.familyName ?? "", c.organization, c.title ?? "", ...c.emails, ...c.phones].some((s) =>
             s.toLowerCase().includes(q),
           ),
         )
@@ -510,6 +512,12 @@ export function ContactsView({ accounts, onWrite, notify, version, prefill, onPr
             </div>
             <Field label={t("Société")}>
               <Input value={draft.organization} onChange={(_, d) => setDraft({ ...draft, organization: d.value })} />
+            </Field>
+            <Field label={t("Fonction")}>
+              <Input value={draft.title ?? ""} onChange={(_, d) => setDraft({ ...draft, title: d.value })} />
+            </Field>
+            <Field label={t("Site internet")}>
+              <Input type="url" placeholder="https://" value={draft.url ?? ""} onChange={(_, d) => setDraft({ ...draft, url: d.value })} />
             </Field>
             {(["emails", "phones"] as const).map((field) => (
               <Field key={field} label={field === "emails" ? t("Adresses e-mail") : t("Téléphones")}>

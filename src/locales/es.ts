@@ -1482,6 +1482,8 @@ const es: Record<string, string> = {
   "Copier l'adresse": "Copiar la dirección",
   "Déjà dans vos contacts": "Ya está en sus contactos",
   "{email} est déjà dans la fiche de {name}.": "{email} ya está en la ficha de {name}.",
+  "Fonction": "Cargo",
+  "Site internet": "Sitio web",
 };
 
 export default es;

@@ -515,6 +515,8 @@ pub(crate) fn contact_from(v: &Json, account: &str) -> Option<Contact> {
         emails,
         phones: phone_slots(v).into_iter().map(|(_, p)| p).collect(),
         organization: v.get("companyName").text().to_string(),
+        title: v.get("jobTitle").text().trim().to_string(),
+        url: v.get("businessHomePage").text().trim().to_string(),
         note: v.get("personalNotes").text().to_string(),
         // Les contacts personnels de l'API n'ont pas de groupes (lot GR).
         group: false,
@@ -549,6 +551,8 @@ pub(crate) fn contact_body(c: &Contact, before: Option<&Json>) -> Json {
         ("givenName", c.given_name.trim().into()),
         ("surname", c.family_name.trim().into()),
         ("companyName", c.organization.trim().into()),
+        ("jobTitle", c.title.trim().into()),
+        ("businessHomePage", c.url.trim().into()),
         ("personalNotes", c.note.clone().into()),
         ("emailAddresses", emails.into()),
         ("mobilePhone", if mobile.is_empty() { Json::Null } else { mobile.into() }),
@@ -841,7 +845,7 @@ fn sync_calendars(cache: &Arc<Mutex<Cache>>, c: &AccountConfig, token: &str, fro
 }
 
 const CONTACT_FIELDS: &str =
-    "$top=500&$select=id,displayName,givenName,surname,emailAddresses,mobilePhone,businessPhones,homePhones,companyName,personalNotes";
+    "$top=500&$select=id,displayName,givenName,surname,emailAddresses,mobilePhone,businessPhones,homePhones,companyName,jobTitle,businessHomePage,personalNotes";
 
 fn sync_contacts(cache: &Arc<Mutex<Cache>>, c: &AccountConfig, token: &str) -> Result<u32, String> {
     let mut books = vec![PimCollection {
@@ -1219,13 +1223,16 @@ mod tests {
             r#"{"id":"K1","displayName":"","givenName":"Arthur","surname":"Conilh",
                 "emailAddresses":[{"name":"A","address":"a@x.fr"},{"address":""}],
                 "mobilePhone":"+33 6 00","businessPhones":["01 02"],"homePhones":[],
-                "companyName":"ACME","personalNotes":"ami"}"#,
+                "companyName":"ACME","jobTitle":"Gérant","businessHomePage":"https://acme.example","personalNotes":"ami"}"#,
         )
         .unwrap();
         let c = contact_from(&v, "acct").unwrap();
         assert_eq!(c.name, "Arthur Conilh");
         assert_eq!(c.emails, vec!["a@x.fr"]);
         assert_eq!(c.phones, vec!["+33 6 00", "01 02"]);
+        assert_eq!((c.title.as_str(), c.url.as_str()), ("Gérant", "https://acme.example"));
+        let body = contact_body(&c, Some(&v));
+        assert_eq!((body.get("jobTitle").text(), body.get("businessHomePage").text()), ("Gérant", "https://acme.example"));
 
         // Les numéros gardent leur type ; un numéro ajouté va en domicile.
         let edited = Contact { phones: vec!["+33 6 11".into(), "01 03".into(), "04 05".into()], ..c };

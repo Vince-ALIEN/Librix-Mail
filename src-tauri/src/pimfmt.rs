@@ -180,6 +180,10 @@ pub(crate) struct Contact {
     pub emails: Vec<String>,
     pub phones: Vec<String>,
     pub organization: String,
+    /// Fonction (`TITLE`).
+    pub title: String,
+    /// Site internet (premier `URL` ; les suivants sont gardés tels quels).
+    pub url: String,
     pub note: String,
     /// Groupe de contacts (lot GR) : `KIND:group` (vCard 4) ou
     /// `X-ADDRESSBOOKSERVER-KIND:group` (serveurs Apple et leurs semblables).
@@ -247,6 +251,8 @@ pub(crate) fn parse_vcard(text: &str) -> Option<Contact> {
             }
             "ORG" => c.organization = l.value.split(';').map(unescape).find(|s| !s.is_empty()).unwrap_or_default(),
             "NOTE" => c.note = unescape(&l.value),
+            "TITLE" => c.title = unescape(&l.value).trim().to_string(),
+            "URL" if c.url.is_empty() => c.url = unescape(&l.value).trim().to_string(),
             "UID" => c.uid = l.value.trim().to_string(),
             "KIND" | "X-ADDRESSBOOKSERVER-KIND" => c.group = l.value.trim().eq_ignore_ascii_case("group"),
             "MEMBER" | "X-ADDRESSBOOKSERVER-MEMBER" => {
@@ -365,10 +371,25 @@ pub(crate) fn write_vcard(c: &Contact, raw: Option<&str>) -> String {
         None if !organization.is_empty() => out.push_str(&fold(&format!("ORG:{}", escape(organization)))),
         _ => {}
     }
+    // Fonction et site : la première ligne porte la valeur de la fiche (sa
+    // ligne d'origine gardée si elle n'a pas changé), les suivantes restent.
+    let first_of = |name: &str, value: &str, fresh: &dyn Fn(&str) -> String| {
+        let before = originals(&all, name);
+        let values: Vec<String> = std::iter::once(value.trim().to_string()).chain(before.iter().skip(1).map(|(_, v)| v.clone())).collect();
+        values_lines(&values, before, fresh)
+    };
+    for line in first_of("TITLE", &c.title, &|v| format!("TITLE:{}", escape(v))) {
+        out.push_str(&fold(&line));
+    }
+    // Une adresse web n'est pas du texte échappé ; aucun caractère de contrôle n'y passe.
+    let url: String = c.url.chars().filter(|ch| !ch.is_control()).collect();
+    for line in first_of("URL", &url, &|v| format!("URL:{v}")) {
+        out.push_str(&fold(&line));
+    }
     if !c.note.trim().is_empty() {
         out.push_str(&fold(&format!("NOTE:{}", escape(&c.note))));
     }
-    let mut rewritten = vec!["VERSION", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "NOTE", "REV", "PRODID"];
+    let mut rewritten = vec!["VERSION", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "URL", "NOTE", "REV", "PRODID"];
     if c.group {
         // Groupe (lot GR) : dans la forme que la fiche utilise déjà ; vCard 3
         // (la forme des fiches neuves) dans celle des serveurs Apple, que
@@ -1165,6 +1186,30 @@ mod tests {
         assert_eq!(back.emails.len(), 2);
         assert_eq!(back.organization, "ACME, SA");
         assert!(out.lines().all(|l| l.len() <= 76));
+    }
+
+    #[test]
+    fn fonction_et_site_internet() {
+        let raw = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:abc\r\nFN:Marie Dupont\r\nTITLE:Directrice\\, ventes\r\n\
+                   item1.URL;TYPE=WORK:https://acme.example/marie\r\nURL:https://blog.example\r\nEND:VCARD\r\n";
+        let c = parse_vcard(raw).unwrap();
+        assert_eq!(c.title, "Directrice, ventes");
+        assert_eq!(c.url, "https://acme.example/marie");
+        // Inchangés : lignes d'origine gardées, second site compris.
+        let same = write_vcard(&c, Some(raw));
+        assert!(same.contains("TITLE:Directrice\\, ventes\r\n"), "{same}");
+        assert!(same.contains("item1.URL;TYPE=WORK:https://acme.example/marie\r\n"), "{same}");
+        assert!(same.contains("URL:https://blog.example\r\n"), "{same}");
+        // Modifiés : nouvelle première valeur, la seconde reste.
+        let edited = Contact { title: "Gérante".into(), url: "https://acme.example/?a=1,2\r\nX:1".into(), ..c };
+        let out = write_vcard(&edited, Some(raw));
+        let back = parse_vcard(&out).unwrap();
+        assert_eq!(back.title, "Gérante");
+        assert_eq!(back.url, "https://acme.example/?a=1,2X:1", "aucun retour à la ligne");
+        assert!(out.contains("URL:https://blog.example\r\n"));
+        // Fiche neuve sans fonction ni site : aucune ligne vide.
+        let empty = write_vcard(&Contact { uid: "n".into(), name: "N".into(), ..Contact::default() }, None);
+        assert!(!empty.contains("TITLE") && !empty.contains("URL"), "{empty}");
     }
 
     #[test]

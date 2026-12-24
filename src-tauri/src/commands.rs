@@ -1822,17 +1822,78 @@ pub(crate) async fn preview_attachment(
     .await
 }
 
-/// Enregistre la pièce jointe dans le dossier Téléchargements ; renvoie le chemin choisi.
+/// Pièces jointes écrites par « Enregistrer sous… », et celles qui ne l'ont pas été.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SavedAttachments {
+    saved: Vec<String>,
+    failed: Vec<SaveFailure>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct SaveFailure {
+    index: u32,
+    error: String,
+}
+
+/// « Enregistrer sous… » : une pièce jointe, à l'endroit et sous le nom choisis
+/// dans la boîte de dialogue du système ; plusieurs, dans le dossier choisi,
+/// chacune sous son nom (sans écraser un fichier déjà là). La boîte s'ouvre sur
+/// Téléchargements. `None` : boîte fermée sans choix.
+///
+/// La boîte est ouverte ici, pas par l'interface : celle-ci n'a aucun accès au
+/// plugin de dialogue ni au disque, elle ne fait que nommer les pièces. Sous
+/// Linux, c'est celle du portail du bureau, qui voit tout le dossier personnel
+/// dans le Flatpak et le Snap.
 #[tauri::command]
-pub(crate) async fn save_attachment(state: State<'_, AppState>, id: MessageId, index: u32) -> CmdResult<String> {
+pub(crate) async fn save_attachment(
+    state: State<'_, AppState>,
+    window: tauri::WebviewWindow,
+    id: MessageId,
+    indexes: Vec<u32>,
+) -> CmdResult<Option<SavedAttachments>> {
+    use tauri_plugin_dialog::DialogExt;
+    if indexes.is_empty() {
+        return Ok(None);
+    }
     let router = router(&state);
     let dir = state.downloads_dir.clone();
     blocking(move || {
-        let a = router.attachment(id, index).map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(&dir).map_err(|e| tr!("dossier {dir} : {e}", dir = dir.display(), e = e))?;
-        let path = write_new(&dir, &attachments::safe_file_name(&a.name), &a.data)?;
-        attachments::mark_from_internet(&path);
-        Ok(path.display().to_string())
+        let dialog = window.dialog().file().set_parent(&window);
+        // Le dossier de départ est une suggestion : absent, la boîte en prend un autre.
+        let dialog = if dir.is_dir() { dialog.set_directory(&dir) } else { dialog };
+        let chosen_path = |picked: Option<tauri_plugin_dialog::FilePath>| {
+            picked.map(|p| p.into_path().map_err(|e| tr!("chemin invalide : {e}", e = e))).transpose()
+        };
+        if let [index] = indexes[..] {
+            let a = router.attachment(id, index).map_err(|e| e.to_string())?;
+            let name = attachments::safe_file_name(&a.name);
+            let Some(path) = chosen_path(dialog.set_file_name(&name).blocking_save_file())? else {
+                return Ok(None);
+            };
+            // Fichier désigné dans la boîte, qui a déjà demandé s'il fallait le remplacer.
+            std::fs::write(&path, &a.data).map_err(|e| tr!("écriture de {name} : {e}", name = path.display(), e = e))?;
+            attachments::mark_from_internet(&path);
+            return Ok(Some(SavedAttachments { saved: vec![path.display().to_string()], failed: Vec::new() }));
+        }
+        let Some(folder) = chosen_path(dialog.blocking_pick_folder())? else {
+            return Ok(None);
+        };
+        let mut result = SavedAttachments { saved: Vec::new(), failed: Vec::new() };
+        for index in indexes {
+            let written = router
+                .attachment(id, index)
+                .map_err(|e| e.to_string())
+                .and_then(|a| write_new(&folder, &attachments::safe_file_name(&a.name), &a.data));
+            match written {
+                Ok(path) => {
+                    attachments::mark_from_internet(&path);
+                    result.saved.push(path.display().to_string());
+                }
+                Err(error) => result.failed.push(SaveFailure { index, error }),
+            }
+        }
+        Ok(Some(result))
     })
     .await
 }

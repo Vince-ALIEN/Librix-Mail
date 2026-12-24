@@ -41,7 +41,7 @@ fichier = "S1-c-hta.eml"
 relecture = "S1"
 lot = 2
 piece_jointe = "x.hta"
-attendu = "Type hors liste blanche : jamais d'ouverture directe ; seul « Télécharger » est proposé, vers le dossier Téléchargements."
+attendu = "Type hors liste blanche : jamais d'ouverture directe ; seul « Enregistrer sous… » est proposé."
 tests = [
   "src-tauri/tests/corpus.rs::pieces_jointes_piegees_neutralisees",
 ]

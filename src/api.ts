@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, CalEvent, CipherChoice, Contact, CorrespondentInfo, Detected, Draft, DraftContent, FlushReport, FolderConversations, FolderListing, FolderRole, ImportReport, Invitation, InvitationAnswer, Message, MessageSummary, MoveReport, NewVersion, PimCollection, PimSyncReport, PrefetchReport, RecipientCheck, RestoreReport, ReturnedMessage, SavedDraft, ScheduledItem, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, McpStatus, OAuthStatus, SearchCursor, SearchReport, Security, SigningAccount, SmimeIdentity, Suggestion, Task, TestReport, UpdateChannel } from "./types";
+import type { Absence, AbsenceMode, AbsenceState, Account, AccountConfig, AttachmentInput, FollowUp, CalEvent, CipherChoice, Contact, CorrespondentInfo, Detected, Draft, DraftContent, FlushReport, FolderConversations, FolderListing, FolderRole, ImportReport, Invitation, InvitationAnswer, Message, MessageSummary, MoveReport, NewVersion, PimCollection, PimSyncReport, PrefetchReport, RecipientCheck, RestoreReport, SavedAttachments, ReturnedMessage, SavedDraft, ScheduledItem, JunkReport, JunkSensitivity, JunkSortReport, JunkStatus, JunkUndo, LocalSearch, McpStatus, OAuthStatus, SearchCursor, SearchReport, Security, SigningAccount, SmimeIdentity, Suggestion, Task, TestReport, UpdateChannel } from "./types";
 import type { ListSync } from "./lists";
 import type { FailedSend } from "./windows";
 import type * as Mock from "./mock";
@@ -452,9 +452,12 @@ export const api = {
   previewAttachment: (id: number, index: number): Promise<ArrayBuffer> =>
     inTauri ? invoke<ArrayBuffer>("preview_attachment", { id, index }) : mock.previewAttachment(id, index),
 
-  /** Enregistre la pièce jointe dans Téléchargements ; renvoie le chemin. */
-  saveAttachment: (id: number, index: number): Promise<string> =>
-    inTauri ? invoke("save_attachment", { id, index }) : desktopOnly(),
+  /**
+   * « Enregistrer sous… » : une pièce jointe, nom et dossier choisis dans la
+   * boîte du système ; plusieurs, dossier choisi. `null` : boîte fermée sans choix.
+   */
+  saveAttachments: (id: number, indexes: number[]): Promise<SavedAttachments | null> =>
+    inTauri ? invoke("save_attachment", { id, indexes }) : desktopOnly(),
 
   /** Connexion Outlook.com dans le navigateur ; se termine au retour (5 min au plus). */
   oauthSignIn: (email: string, clientId: string): Promise<{ calendar: boolean }> =>

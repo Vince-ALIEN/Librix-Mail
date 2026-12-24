@@ -681,3 +681,9 @@ export interface FolderConversations {
   conversation: Record<string, number>;
   sent: { conversation: number; message: MessageSummary }[];
 }
+
+/** Résultat de « Enregistrer sous… » : chemins écrits, pièces non enregistrées. */
+export interface SavedAttachments {
+  saved: string[];
+  failed: { index: number; error: string }[];
+}

@@ -21,6 +21,11 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 # Une seule instance : relancer l'application montre la fenêtre existante (lot B3).
 tauri-plugin-single-instance = "2"
+# « Enregistrer sous… » des pièces jointes : boîte de dialogue du système.
+# Sous Linux, celle du portail du bureau (xdg-desktop-portal) plutôt que GTK :
+# la boîte du bureau (GNOME, KDE…), qui voit tout le dossier personnel dans
+# le Flatpak et le Snap, sans permission de plus.
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Source aléatoire du système, sur toutes les plateformes (lot 5, relecture C6).

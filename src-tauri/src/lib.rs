@@ -346,7 +346,7 @@ pub struct AppState {
     pub config_file: PathBuf,
     /// Copies temporaires des pièces jointes ouvertes (vidé au démarrage).
     pub files_dir: PathBuf,
-    /// Destination de « Télécharger ».
+    /// Dossier où s'ouvre « Enregistrer sous… », destination des exports.
     pub downloads_dir: PathBuf,
     /// Envois à chiffrer retenus le temps de pouvoir les annuler (lot W1) ; les
     /// autres attendent dans la boîte d'envoi (lot BE1).
@@ -423,7 +423,9 @@ pub fn run() {
         Some(id) => single_instance.dbus_id(id),
         None => single_instance,
     };
-    let builder = tauri::Builder::default().plugin(single_instance.build());
+    // « Enregistrer sous… » des pièces jointes, ouvert par le backend seulement :
+    // aucune capacité ne donne ses commandes à l'interface.
+    let builder = tauri::Builder::default().plugin(single_instance.build()).plugin(tauri_plugin_dialog::init());
     // Notifications du bureau hors Linux (sous Linux : D-Bus, voir idle.rs).
     #[cfg(not(target_os = "linux"))]
     let builder = builder.plugin(tauri_plugin_notification::init());

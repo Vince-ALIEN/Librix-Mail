@@ -5,6 +5,7 @@ import {
   Toast,
   ToastBody,
   ToastTitle,
+  ToastTrigger,
   Toaster,
   useId,
   useToastController,
@@ -21,6 +22,7 @@ import { backups, clearBackup } from "./drafts";
 import { loadLabels, loadSettings, saveSettings, useMailSettings } from "./settings";
 import { imagesTrust, withTrusted } from "./images-trust";
 import { logShownError } from "./error-log";
+import { saveAttachments as saveAttachmentsAs } from "./attachments-save";
 import { labelSearch, labelsOf } from "./labels";
 import { LabelChips, LabelMenuList, LabelPanel, labelState } from "./components/Labels";
 import { conversationsIn, useGeneral } from "./general";
@@ -301,12 +303,22 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
   foldersRef.current = folders;
 
   const notify = useCallback(
-    (title: string, body?: string, intent: "success" | "error" | "info" = "success") => {
+    (title: string, body?: string, intent: "success" | "error" | "info" = "success", options?: { closable?: boolean }) => {
       // Toute erreur montrée est aussi notée au journal (0.8.1).
       if (intent === "error") logShownError(title, body);
       dispatchToast(
         <Toast>
-          <ToastTitle>{title}</ToastTitle>
+          <ToastTitle
+            action={
+              options?.closable ? (
+                <ToastTrigger>
+                  <Link>{t("Fermer")}</Link>
+                </ToastTrigger>
+              ) : undefined
+            }
+          >
+            {title}
+          </ToastTitle>
           {body && <ToastBody>{body}</ToastBody>}
         </Toast>,
         // Erreurs affichées plus longtemps : elles demandent souvent une action.
@@ -2479,22 +2491,7 @@ function Shell({ theme }: { theme: ReturnType<typeof useThemeMode> }) {
     }
   };
 
-  const saveAttachments = async (m: Message, list: AttachmentInfo[]) => {
-    const saved: string[] = [];
-    for (const a of list) {
-      try {
-        saved.push(await api.saveAttachment(m.id, a.index));
-      } catch (e) {
-        notify(t("Échec : {name}", { name: a.name }), String(e), "error");
-      }
-    }
-    if (saved.length === 1) notify(t("Pièce jointe enregistrée"), saved[0]);
-    else if (saved.length > 1) {
-      // Dossier du premier fichier, séparateur « / » ou « \ » (relecture complète n° 49).
-      const dir = saved[0].slice(0, Math.max(saved[0].lastIndexOf("/"), saved[0].lastIndexOf("\\")));
-      notify(t("{n} pièces jointes enregistrées", { n: saved.length }), dir);
-    }
-  };
+  const saveAttachments = (m: Message, list: AttachmentInfo[]) => saveAttachmentsAs(notify, m, list);
 
   // ---------------------------------------------------------- rédaction
 

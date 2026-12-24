@@ -1084,7 +1084,7 @@ test("IF3 : menu contextuel d'un contact, d'une pièce jointe et d'un rendez-vou
   await list.getByText(/Réunion de lancement du projet de refonte/).click();
   await page.getByTitle("Aperçu de plan-de-salle.png").click({ button: "right" });
   await expect(menu.getByRole("menuitem", { name: "Ouvrir avec l'application par défaut" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Télécharger" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Enregistrer sous…" })).toBeVisible();
   const [preview] = await Promise.all([context.waitForEvent("page"), menu.getByRole("menuitem", { name: "Aperçu" }).click()]);
   await expect(preview.getByRole("img", { name: "Image jointe" })).toBeVisible();
   await preview.close();

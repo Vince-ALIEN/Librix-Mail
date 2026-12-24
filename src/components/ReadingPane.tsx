@@ -748,7 +748,7 @@ export function ReadingPane({
                 onClick: () => void run(a.index, () => onOpenAttachment(message, a)),
               },
               {
-                label: t("Télécharger"),
+                label: t("Enregistrer sous…"),
                 icon: <Icon name="download" size={16} />,
                 disabled: off,
                 onClick: () => void run(a.index, () => onSaveAttachments(message, [a])),
@@ -800,8 +800,8 @@ export function ReadingPane({
                 size="small"
                 appearance="subtle"
                 icon={<Icon name="download" size={16} />}
-                title={t("Télécharger")}
-                aria-label={t("Télécharger {name}", { name: a.name })}
+                title={t("Enregistrer sous…")}
+                aria-label={t("Enregistrer {name} sous…", { name: a.name })}
                 disabled={busy.includes(a.index)}
                 onClick={() => run(a.index, () => onSaveAttachments(message, [a]))}
               />
@@ -816,7 +816,7 @@ export function ReadingPane({
               disabled={busy.includes(-1)}
               onClick={() => run(-1, () => onSaveAttachments(message, message.attachments))}
             >
-              {t("Tout télécharger ({n})", { n: message.attachments.length })}
+              {t("Tout enregistrer sous… ({n})", { n: message.attachments.length })}
             </Button>
           )}
         </div>

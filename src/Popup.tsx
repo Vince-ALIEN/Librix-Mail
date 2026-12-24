@@ -1,9 +1,11 @@
 // Fenêtres secondaires : un message seul, ou la rédaction d'un message.
 import {
   FluentProvider,
+  Link,
   Toast,
   ToastBody,
   ToastTitle,
+  ToastTrigger,
   Toaster,
   useId,
   useToastController,
@@ -29,6 +31,7 @@ import { useThemeMode } from "./theme";
 import type { Account, AttachmentInfo, AttachmentInput, Draft, Folder, FolderRole, Message } from "./types";
 import { closeThisWindow, notifyMain, openComposeWindow, openPreviewWindow, setThisWindowTitle, takeComposeInit } from "./windows";
 import { logShownError } from "./error-log";
+import { saveAttachments as saveAttachmentsAs } from "./attachments-save";
 
 /** Raccourcis qui agissent dans chaque fenêtre secondaire, montrés par son aide (lot IF7). */
 const COMPOSE_HELP: readonly ShortcutId[] = ["send", "saveDraft", "emoji", "help"];
@@ -77,12 +80,22 @@ function useNotify() {
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
   const notify = useCallback(
-    (title: string, body?: string, intent: "success" | "error" | "info" = "success") => {
+    (title: string, body?: string, intent: "success" | "error" | "info" = "success", options?: { closable?: boolean }) => {
       // Toute erreur montrée est aussi notée au journal (0.8.1).
       if (intent === "error") logShownError(title, body);
       dispatchToast(
         <Toast>
-          <ToastTitle>{title}</ToastTitle>
+          <ToastTitle
+            action={
+              options?.closable ? (
+                <ToastTrigger>
+                  <Link>{t("Fermer")}</Link>
+                </ToastTrigger>
+              ) : undefined
+            }
+          >
+            {title}
+          </ToastTitle>
           {body && <ToastBody>{body}</ToastBody>}
         </Toast>,
         // Erreurs affichées plus longtemps : elles demandent souvent une action.
@@ -173,15 +186,7 @@ function MessageWindow({ id, dark }: { id: number; dark: boolean }) {
   const previewAttachment = async (m: Message, a: AttachmentInfo) => {
     await openPreviewWindow(m.id, a.index, a.name).catch((e) => notify(t("Ouverture impossible"), String(e), "error"));
   };
-  const saveAttachments = async (m: Message, list: AttachmentInfo[]) => {
-    for (const a of list) {
-      try {
-        notify(t("Pièce jointe enregistrée"), await api.saveAttachment(m.id, a.index));
-      } catch (e) {
-        notify(t("Échec : {name}", { name: a.name }), String(e), "error");
-      }
-    }
-  };
+  const saveAttachments = (m: Message, list: AttachmentInfo[]) => saveAttachmentsAs(notify, m, list);
   const showImages = async (m: Message) => {
     try {
       setMessage(await api.showImages(m.id));

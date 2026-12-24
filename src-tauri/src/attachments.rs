@@ -3,7 +3,7 @@
 //!
 //! Principe : on n'ouvre directement que des types connus et inoffensifs
 //! (liste blanche), dont le contenu correspond bien à l'extension. Tout le
-//! reste passe par « Télécharger ». L'ouverture ne passe jamais par un
+//! reste passe par « Enregistrer sous… ». L'ouverture ne passe jamais par un
 //! interpréteur de commandes (`cmd`, `sh`).
 
 use std::path::{Path, PathBuf};
@@ -167,20 +167,20 @@ pub fn check_open(name: &str, data: &[u8]) -> Result<(), String> {
     }
     let Some(kind) = kind_of(&extension(name)) else {
         return Err(tr!(
-            "Par sécurité, « {name} » n'est pas ouvert directement : ce type de fichier ne fait pas partie des types sûrs. Utilisez « Télécharger ».",
+            "Par sécurité, « {name} » n'est pas ouvert directement : ce type de fichier ne fait pas partie des types sûrs. Utilisez « Enregistrer sous… ».",
             name = name
         ));
     };
     if !content_matches(kind, data) {
         return Err(tr!(
-            "Par sécurité, « {name} » n'est pas ouvert : son contenu ne correspond pas à son extension. Utilisez « Télécharger » si vous faites confiance à l'expéditeur.",
+            "Par sécurité, « {name} » n'est pas ouvert : son contenu ne correspond pas à son extension. Utilisez « Enregistrer sous… » si vous faites confiance à l'expéditeur.",
             name = name
         ));
     }
     Ok(())
 }
 
-/// Plafonds de l'aperçu (lot AP) : au-delà, « Ouvrir » ou « Télécharger ».
+/// Plafonds de l'aperçu (lot AP) : au-delà, « Ouvrir » ou « Enregistrer sous… ».
 const MAX_PREVIEW_IMAGE: usize = 30 * 1024 * 1024;
 const MAX_PREVIEW_PDF: usize = 60 * 1024 * 1024;
 
@@ -207,7 +207,7 @@ pub fn check_preview(name: &str, data: &[u8]) -> Result<(), String> {
     }
     let max = if expected == "application/pdf" { MAX_PREVIEW_PDF } else { MAX_PREVIEW_IMAGE };
     if data.len() > max {
-        return Err(tr!("« {name} » est trop volumineux pour l'aperçu. Utilisez « Ouvrir » ou « Télécharger ».", name = name));
+        return Err(tr!("« {name} » est trop volumineux pour l'aperçu. Utilisez « Ouvrir » ou « Enregistrer sous… ».", name = name));
     }
     Ok(())
 }
